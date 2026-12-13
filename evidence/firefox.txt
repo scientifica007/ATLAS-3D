@@ -1,0 +1,22 @@
+Browser: firefox screenshots: ../ffshots
+153.0
+boot PASS
+cutaway PASS
+measured متوسط آخر اختبار17.5 FPSزمن الإطار عند المئين 9584.9 msأبعاد الرسم1120 × 680تُضمَّن النتيجة في ملف تصدير الوردية.
+pause PASS
+emergency PASS
+latched PASS
+station fault PASS
+lab PASS
+repair PASS
+isolation PASS
+canvas pick PASS
+speed PASS
+tracking PASS
+reset PASS
+space PASS
+benchmark export PASS
+export & conservation PASS
+local-only PASS
+[]
+browser errors PASS

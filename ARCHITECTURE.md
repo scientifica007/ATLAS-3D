@@ -1,0 +1,30 @@
+# Engineering notes · AWE-001-C01
+
+## Boundaries
+
+- `line.mjs` is the single source of truth. A 60 Hz accumulator steps a deterministic line without a renderer. Positions use metres, durations use simulated seconds and only inspection deviations use millimetres. The browser drops time beyond 1 s per animation callback and resets its time reference on visibility changes. Simulation time can diverge from wall time under heavy load or background throttling.
+- `world.mjs` builds the factory from parametric components. The renderer batches static meshes by material per assembly, pools workpieces and uses environment reflections, directional shadows, procedural floor shading, contact decals and additive indicators. Low quality scales resolution to 68% and disables shadow mapping. The scene is designed primarily for desktop landscape use.
+- `app.mjs` handles pick rays, camera controls, HUD, diagnostics, benchmark and JSON export. `icons.mjs` contains vector paths. The browser has no network dependency beyond the local static server.
+- `test.mjs` runs with Node's built-in test runner. `browser_test.py` is an optional Playwright check. Neither is required to operate the line.
+
+## Cell model
+
+| Code | Action | Constraints |
+|---|---|---|
+| R01 | Introduce one board on demand and place it at x = −6 | Feed blocked until last carrier has 1.18 m clearance |
+| C01 | Transfer on a zoned belt | Speed 0.4–1.6 m/s. Iterate downstream first, clamp to next stop and preceding carrier |
+| M01 | Fit enclosure at x = −1.35 | One workpiece, 2.7 s |
+| Q01 | Assess synthetic offset at x = 2.25 | One workpiece, 1.8 s. Compare once with threshold at completion |
+| R02 | Pick at x = 6, place in accepted or hold port | 3.6 s nominal arm cycle, release at 68% before the return stroke |
+
+Both manipulators follow a smooth lift, transfer, lower and return sequence. Base yaw, shoulder and elbow are solved analytically for two links (1.76 and 1.61 m). The reject path adds a lateral arc to clear the base. Geometry follows the simulated load phase. Grip is an attachment rule. There is no dynamic rigid-body solver, mass model, torque control, structural validation or exhaustive self-collision check. Walk mode uses conservative rectangular exclusion areas. Free flight and orbital inspection can cross objects. Overhead structures and near walls are selectively hidden. X is a visibility cutaway.
+
+Each workpiece receives a unique sequence number per shift. Trace timestamps follow the exported stage array. The incoming supply and dispatch sinks have unlimited logical capacity. Goods count at release, then withdraw visually through a port. Shelf boxes are scenery. The test signal `((73 × id + 29) mod 211) / 1000` is reproducible and has no empirical calibration. No image classifier or real instrument is involved.
+
+## Accounting and decisions
+
+- Created = live + stored + held. Quality = stored / (stored + held), undefined before first delivery. Rate counts both outcomes in the preceding 60 simulated seconds, without extrapolation.
+- Utilisation = seconds actively moving or processing / running seconds. Running time excludes global suspension and emergency stop. A local fault may eventually stop all output while running time still accumulates. Downtime displayed in the HUD covers global stops. The jam timer counts consecutive running seconds when a moving-stage job is blocked by its predecessor. This is a queue indicator, not a diagnosis of a malfunction.
+- Emergency trip latches pause. Clearing it leaves the system paused. Fault and isolation are independent local inhibits. Local repair can resume an enabled machine if the global line is live.
+- The decision lab clones the same snapshot twice, runs each branch for 7,200 ticks, and samples accepted output every 10 s. The alternative can change speed and tolerance or clear faults. It preserves isolation and global stops. Results are conditional simulations. The experiment never writes back to the live line.
+- The benchmark uses animation callback intervals, recording mean callback frequency and the nearest-rank 95th percentile of interval duration. It does not measure GPU-only time or certify real-time operation.

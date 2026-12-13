@@ -1,0 +1,22 @@
+Browser: chromium screenshots: ../crshots
+138.0.7204.0
+boot PASS
+cutaway PASS
+measured متوسط آخر اختبار3.2 FPSزمن الإطار عند المئين 95350 msأبعاد الرسم1120 × 680تُضمَّن النتيجة في ملف تصدير الوردية.
+pause PASS
+emergency PASS
+latched PASS
+station fault PASS
+lab PASS
+repair PASS
+isolation PASS
+canvas pick PASS
+speed PASS
+tracking PASS
+reset PASS
+space PASS
+benchmark export PASS
+export & conservation PASS
+local-only PASS
+[]
+browser errors PASS

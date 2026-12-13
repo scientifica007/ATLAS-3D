@@ -1,193 +1,777 @@
 import * as T from './vendor/three.module.min.js'
-import {Line,Ticker,clamp} from './line.mjs'
-import {build,focus} from './world.mjs'
-import {icon} from './icons.mjs'
-const $=id=>document.getElementById(id),canvas=$('world')
+import { Line, Ticker, clamp, compare } from './line.mjs'
+import { build, focus } from './world.mjs'
+import { icon } from './icons.mjs'
+const $ = (id) => document.getElementById(id),
+  canvas = $('world')
 let world
-try{world=build(canvas)}catch(err){$('loading').textContent='تعذر تجهيز العرض. تحقق من تفعيل WebGL 2 في متصفحك.';throw err}
-const {renderer,camera,scene,draw,targets,solids}=world
-let line=new Line(),tick=new Ticker(),mode=0,selected=null,track=null,yaw=0,pitch=.35,radius=14,drag,keys={},start=0
-let panel='',section=false,showPins=true,quality=1,scale=1,notice=0
-const target=new T.Vector3(),forward=new T.Vector3(),right=new T.Vector3()
-const write=(id,v)=>{const e=$(id);if(e&&e.textContent!==String(v))e.textContent=v}
-const html=(id,s)=>{const e=$(id);if(e&&e._value!==s){e.innerHTML=s;e._value=s}}
-function notify(text){write('message',text);clearTimeout(notice);notice=setTimeout(()=>write('message',''),3200)}
-function resize(){
- renderer.setPixelRatio([.68,1,Math.min(1.6,Math.max(1.25,devicePixelRatio))][quality])
- renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
- renderer.shadowMap.enabled=quality!==0
+try {
+  world = build(canvas)
+} catch (err) {
+  $('loading').textContent = 'تعذر تجهيز العرض. تحقق من تفعيل WebGL 2 في متصفحك.'
+  throw err
 }
-resize();window.onresize=resize
-const modes=['نظرة عامة','تجوّل','تحليق','تتبّع','سينمائي']
-const stages=['تحميل','نقل إلى المكبس','تجميع','نقل إلى الفحص','فحص بصري','انتظار الفرز','فرز','تسليم']
-const stamp=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
-const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
-const num=v=>'<b>'+v+'</b>'
-const pct=(a,b)=>(b?100*a/b:0).toFixed(1)+'%'
-function closePanel(){
- camera.clearViewOffset();selected=null;panel='';$('panel').replaceChildren()
- document.querySelectorAll('#tools button').forEach(b=>b.classList.remove('active'))
+const { renderer, camera, scene, draw, targets, solids } = world
+let line = new Line(),
+  tick = new Ticker(),
+  mode = 0,
+  selected = null,
+  track = null,
+  yaw = 0,
+  pitch = 0.35,
+  radius = 14,
+  drag,
+  keys = {},
+  start = 0
+let benchmark = null,
+  result = null
+let panel = '',
+  section = false,
+  showPins = true,
+  quality = 1,
+  scale = 1,
+  notice = 0
+const target = new T.Vector3(),
+  forward = new T.Vector3(),
+  right = new T.Vector3()
+const write = (id, v) => {
+  const e = $(id)
+  if (e && e.textContent !== String(v)) e.textContent = v
 }
-function view(i){
- clearTimeout(notice);write("message","");mode=i;start=performance.now();closePanel();target.set(-.5,1.24,.32)
- yaw=-.65;pitch=.268;radius=15*Math.max(1,1.64/camera.aspect)
- if(i===1||i===2){camera.position.set(-2,i===1?1.68:4,5.7);yaw=-.3;pitch=i===1?.06:.4;notify(i===1?'تحرّك بمفاتيح WASD واسحب لتغيير اتجاه النظر':'تحرّك بمفاتيح WASD، وارتفع بـ E وانخفض بـ Q')}
- if(i===3){track=line.jobs.at(-1)?.id;radius=3.65;pitch=.38;yaw=-.07}
- ;[...$('bar').children].forEach((b,k)=>b.classList.toggle('active',i===k))
+const html = (id, s) => {
+  const e = $(id)
+  if (e && e._value !== s) {
+    e.innerHTML = s
+    e._value = s
+  }
 }
-modes.forEach((name,i)=>{let b=document.createElement('button');b.innerHTML=icon(['orbit','walk','fly','track','film'][i])+name;b.title=name+' • '+(i+1);b.onclick=()=>view(i);$('bar').append(b)})
-function head(title){return '<h2>'+title+'<button class="close" id="close" title="إغلاق">'+icon('close')+'</button></h2>'}
-function openPanel(name,title,content){
- closePanel();panel=name
- document.querySelector('#tools [data-panel="'+name+'"]')?.classList.add('active')
- $('panel').innerHTML=head(title)+content;$('panel').scrollTop=0
- $('close').onclick=()=>selected!=null?view(0):closePanel()
+function notify(text) {
+  write('message', text)
+  clearTimeout(notice)
+  notice = setTimeout(() => write('message', ''), 3200)
 }
-const range=(id,name,v,min,max,step)=>'<label>'+row(name,'<output id="'+id+'Out"></output>')+'<input id="'+id+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'"></label>'
-function bindRange(id,prop,unit){
- const el=$(id)
- el.oninput=()=>{line[prop]=+el.value;write(id+'Out',el.value+' '+unit)}
- el.onchange=()=>line.event((id==='speed'?'سرعة النقل':'حد المطابقة')+' • '+el.value+' '+unit)
- el.oninput()
+function resize() {
+  renderer.setPixelRatio([0.68, 1, Math.min(1.6, Math.max(1.25, devicePixelRatio))][quality])
+  renderer.setSize(innerWidth, innerHeight)
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.shadowMap.enabled = quality !== 0
 }
-function inspect(i){
- view(0);const u=line.m[i]
- openPanel('inspect',u.name,'<p>'+u.description+'</p>'+row('المحطة',num(u.code))+row('الحالة','<span id="current"></span>')+row('استغلال زمن التشغيل','<b id="util"></b>')+'<div id="diagnosis"></div>'+(i===1?range('speed','سرعة النقل',line.speed,.4,1.6,.1):i===3?range('limit','حدّ الانحراف المقبول',line.limit,.04,.21,.01):'')+'<div class="pair"><button id="off"></button><button class="warn" id="fail"></button></div><div class="pair"><button id="all">كل المحطات</button></div>')
- selected=i;camera.setViewOffset(innerWidth,innerHeight,Math.min(185,innerWidth*.155),0,innerWidth,innerHeight);target.set(...focus[i]);radius=i===1?10:6.85;yaw=i===4?.5:-.52;pitch=.31
- if(i===1)bindRange('speed','speed','m/s')
- if(i===3)bindRange('limit','limit','mm')
- $('fail').onclick=()=>{line.switch(i,'fault');refresh()}
- $('off').onclick=()=>{line.switch(i,'off');refresh()}
- $('all').onclick=()=>{view(0);open('machines')}
- refresh()
+resize()
+window.onresize = resize
+const modes = ['نظرة عامة', 'تجوّل', 'تحليق', 'تتبّع', 'سينمائي']
+const stages = [
+  'تحميل',
+  'نقل إلى المكبس',
+  'تجميع',
+  'نقل إلى الفحص',
+  'فحص بصري',
+  'انتظار الفرز',
+  'فرز',
+  'تسليم',
+]
+const stamp = (t) =>
+  [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t % 60)]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
+const num = (v) => '<b>' + v + '</b>'
+const pct = (a, b) => (b ? (100 * a) / b : 0).toFixed(1) + '%'
+function closePanel() {
+  camera.clearViewOffset()
+  selected = null
+  panel = ''
+  $('panel').replaceChildren()
+  document.querySelectorAll('#tools button').forEach((b) => b.classList.remove('active'))
 }
-function options(labels,index){return labels.map((v,i)=>'<option '+(i===index?'selected':'')+'>'+v+'</option>').join('')}
-function open(name){
- if(panel===name){closePanel();return}
- if(selected!=null)view(0)
- if(name==='machines'){
- openPanel(name,'محطات الخط','<p>اختر محطة لمعاينتها وتجربة عطل أو عزلها عن الخط.</p>'+line.m.map((u,i)=>'<button class="machine" id="unit'+i+'"><span class="num">'+u.code+'</span><strong>'+u.name+'</strong><small id="u'+i+'"></small></button>').join('')+'<div class="pair"><button id="follow">تتبّع أحدث لوحة</button></div>')
- line.m.forEach((u,i)=>$('unit'+i).onclick=()=>inspect(i));$('follow').onclick=()=>view(3)
- }
- if(name==='events'){
- openPanel(name,'سجل الأحداث','<div class="pair"><button id="export">تصدير بيانات الوردية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>')
- $('export').onclick=()=>{
- const a=document.createElement('a');a.download='ATLAS-01-'+Math.floor(line.clock)+'.json'
- a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,units:'m, s, mm for deviation',stages,line},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
- }
- }
- if(name==='stats')openPanel(name,'الأداء والتدفق','<div id="stats"></div>')
- if(name==='settings'){
- openPanel(name,'إعدادات التجربة',row('دقّة العرض','<select id="quality">'+options(['اقتصادية','متوازنة','عالية'],quality)+'</select>')+row('سرعة الزمن','<select dir="ltr" id="scale">'+options(['× 0.5','× 1','× 2','× 4'],[.5,1,2,4].indexOf(scale))+'</select>')+range('speed','سرعة النقل',line.speed,.4,1.6,.1)+range('limit','حدّ الانحراف المقبول',line.limit,.04,.21,.01)+'<p>تُطبَّق عتبة المطابقة عند اكتمال فحص كل وحدة. وضع العرض الاقتصادي يخفّض الدقة ويلغي ظلال الشمس.</p>')
- $('quality').onchange=e=>{quality=e.target.selectedIndex;resize()}
- $('scale').onchange=e=>scale=[.5,1,2,4][e.target.selectedIndex]
- bindRange('speed','speed','m/s');bindRange('limit','limit','mm')
- }
- if(name==='help')openPanel(name,'دليل الاستكشاف','<p>انقر آلة لفحصها أو لوحة لتتبّعها. اسحب بالفأرة لتغيير الزاوية واستخدم العجلة للتقريب.</p>'+[['الكاميرات','1 – 5'],['الحركة','W A S D'],['تسريع الحركة','Shift'],['ارتفاع / انخفاض','E / Q'],['توجيه الكاميرا','← ↑ ↓ →'],['تعليق / تشغيل','Space'],['كشف السقف والمكبس','X'],['إخفاء الواجهة','H'],['العودة إلى النظرة العامة','Esc']].map(([a,b])=>row(a,'<kbd>'+b+'</kbd>')).join('')+'<p>جرّب تعطيل الفحص Q01، ثم راقب تراكم اللوحات أمامه. أصلح العطل وتابع زوال الاختناق.</p>')
- if(name==='reset'){
- openPanel(name,'وردية جديدة','<p>سيبدأ الخط فارغًا وتُصفّر العدادات والأعطال والإعدادات التشغيلية. يمكنك تصدير البيانات من سجل الأحداث قبل البدء.</p><div class="pair"><button id="confirm" class="positive">بدء وردية</button><button id="cancel">إلغاء</button></div>')
- $('confirm').onclick=()=>{line=new Line(false);tick=new Ticker();scale=1;view(0);refresh()}
- $('cancel').onclick=closePanel
- }
- refresh()
+function view(i) {
+  clearTimeout(notice)
+  write('message', '')
+  mode = i
+  start = performance.now()
+  closePanel()
+  target.set(-0.5, 1.24, 0.32)
+  yaw = -0.65
+  pitch = 0.268
+  radius = 15 * Math.max(1, 1.64 / camera.aspect)
+  if (i === 1 || i === 2) {
+    camera.position.set(-2, i === 1 ? 1.68 : 4, 5.7)
+    yaw = -0.3
+    pitch = i === 1 ? 0.06 : 0.4
+    notify(
+      i === 1
+        ? 'تحرّك بمفاتيح WASD واسحب لتغيير اتجاه النظر'
+        : 'تحرّك بمفاتيح WASD، وارتفع بـ E وانخفض بـ Q',
+    )
+  }
+  if (i === 3) {
+    track = line.jobs.at(-1)?.id
+    radius = 3.65
+    pitch = 0.38
+    yaw = -0.07
+  }
+  ;[...$('bar').children].forEach((b, k) => b.classList.toggle('active', i === k))
 }
-const pins=line.m.map((u,i)=>{
- const b=document.createElement('button');b.className='pin';b.title=u.name;b.dir='ltr';b.innerHTML='<i></i>'+u.code;b.onclick=()=>inspect(i);$('pins').append(b);return b
+modes.forEach((name, i) => {
+  let b = document.createElement('button')
+  b.innerHTML = icon(['orbit', 'walk', 'fly', 'track', 'film'][i]) + name
+  b.title = name + ' • ' + (i + 1)
+  b.onclick = () => view(i)
+  $('bar').append(b)
 })
-const anchors=[[-7.35,4.15,1.35],[-4,1.95,0],[-1.35,3.99,0],[2.25,3.48,0],[7.35,4.15,1.35]].map(p=>new T.Vector3(...p))
-function updatePins(){
- const visible=showPins&&mode===0&&selected===null
- $('pins').hidden=!visible
- if(!visible)return
- const placed=[]
- pins.forEach((b,i)=>{
- let p=anchors[i].clone().project(camera)
- let x=innerWidth*(p.x+1)/2,y=innerHeight*(1-p.y)/2
- b.hidden=p.z>1||p.z<0||y<117||y>innerHeight-100||x<32||x>innerWidth-102||placed.some(([a,c])=>Math.abs(a-x)<65&&Math.abs(c-y)<37)
- if(!b.hidden){placed.push([x,y]);b.style.left=x+'px';b.style.top=y+'px'}
- b.classList.toggle('warn',line.m[i].fault||line.m[i].off||line.trip)
- })
+function head(title) {
+  return (
+    '<h2>' + title + '<button class="close" id="close" title="إغلاق">' + icon('close') + '</button></h2>'
+  )
 }
-document.querySelectorAll('[data-icon]').forEach(b=>{b.innerHTML=icon(b.dataset.icon);b.setAttribute('aria-label',b.title)})
-document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>open(b.dataset.panel))
-$('pause').onclick=()=>{line.toggle();refresh()}
-$('trip').onclick=()=>{line.emergency();refresh()}
-$('reset').onclick=()=>open('reset')
-$('labels').onclick=()=>{$('labels').classList.toggle('active',showPins=!showPins)}
-$('cut').onclick=()=>{$('cut').classList.toggle('active',section=!section);notify(section?'كشف السقف وواجهة المكبس':'استعادة الأغطية')}
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('استخدم F11 لملء الشاشة')}}
-$('statusNote').onclick=()=>{const i=line.m.findIndex(u=>u.fault||u.off);if(i>=0)inspect(i);else open('machines')}
-function refresh(){
- const l=line,problem=l.m.find(u=>u.fault||u.off)
- write('clock',stamp(l.clock));write('good',l.good);write('bad',l.bad);write('wip',l.jobs.length);write('yield',l.quality)
- html('state','<i></i>'+(l.trip?'طوارئ':l.paused?'معلّق':problem?'تدخّل مطلوب':l.hold>2?'تراكم':'قيد التشغيل'))
- $('state').classList.toggle('warn',!!problem||l.trip)
- html('pause',icon(l.stopped?'play':'pause',18)+(l.stopped?'تشغيل':'تعليق'));$('pause').disabled=l.trip
- html('trip',icon('stop',18)+(l.trip?'رفع القفل':'طوارئ'))
- write('statusNote',l.trip?'إيقاف طارئ • ارفع القفل ثم اضغط تشغيل':problem?problem.code+' • '+problem.name+' • '+(problem.fault?'عطل':'معزولة')+(l.hold>2?' • تراكم':''):'')
- if(mode===3){
- const j=l.jobs.find(j=>j.id===track)??l.archive.find(j=>j.id===track)
- html('tracking',j?row('الوحدة',num('AX-'+String(j.id).padStart(4,'0')))+row(stages[j.stage],num(((j.exit??l.clock)-j.entry).toFixed(1)+' s'))+(j.pass===undefined?'':row(j.pass?'مطابقة':'مرفوضة',num(j.error.toFixed(3)+' mm'))):'انتظار أول وحدة')
- }else html('tracking','')
- if(panel==='inspect'){
- let u=l.m[selected];write('current',l.status(selected));write('util',pct(u.busy,l.running))
- write('off',u.off?'إعادة التوصيل':'عزل المحطة');write('fail',u.fault?'إصلاح العطل':'إحداث عطل')
- html('diagnosis',u.fault||u.off?'<p class="bad">'+u.impact+'</p>':'')
- }
- if(panel==='machines')l.m.forEach((u,i)=>{write('u'+i,l.status(i));$('u'+i).className=u.fault||u.off?'bad':u.active?'ok':''})
- if(panel==='events')html('log',l.log.map(e=>'<div class="row"><div class="'+e.type+'">'+e.msg+'</div><time>'+stamp(e.time)+'</time></div>').join(''))
- if(panel==='stats')html('stats',row('إجمالي الوارد',num(l.created))+row('المفروز في آخر 60 ثانية',num(l.rate))+row('زمن التشغيل',num(stamp(l.running)))+row('التعليق والطوارئ',num(stamp(l.down)))+row('الأعطال المسجّلة',num(l.failures))+row('مدة التراكم الحالي',num(l.hold.toFixed(1)+' s'))+'<h3>استغلال المحطات</h3>'+l.m.map(u=>row(u.name,num(pct(u.busy,l.running)))+'<div class="meter"><div style="width:'+pct(u.busy,l.running)+'"></div></div>').join('')+'<p>نسبة زمن النشاط إلى زمن تشغيل الخط. يستمر احتساب زمن التشغيل أثناء العطل الموضعي.</p>')
+function openPanel(name, title, content) {
+  closePanel()
+  panel = name
+  document.querySelector('#tools [data-panel="' + name + '"]')?.classList.add('active')
+  $('panel').innerHTML = head(title) + content
+  $('panel').scrollTop = 0
+  $('close').onclick = () => (selected != null ? view(0) : closePanel())
 }
-view(0);refresh()
-window.onkeydown=e=>{if(e.target.matches("input,select")&&e.code!=="Escape")return; keys[e.code]=1;if(e.code==="Space")e.preventDefault();if(e.repeat)return;if(e.code==="Escape"){document.body.classList.remove("clean");view(0)};if(e.code==="Space")$("pause").click();if(e.code==="KeyX")$("cut").click();if(e.code==="KeyH")document.body.classList.toggle("clean");if(/^Digit[1-5]$/.test(e.code))view(+e.code.slice(-1)-1)}
-window.onkeyup=e=>keys[e.code]=0;window.onblur=()=>keys={}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,0]}
-canvas.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY,drag[2]+Math.abs(dx)+Math.abs(dy)];yaw-=dx*.006;pitch+=dy*.006*(mode===1||mode===2?1:-1)}
-canvas.onpointerup=e=>{
- if(drag&&drag[2]<5){
- const ray=new T.Raycaster();ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
- for(let {object:o} of ray.intersectObjects(targets,true)){
- let root=o,ok=true;while(root){if(!root.visible)ok=false;root=root.parent}if(!ok)continue
- while(o&&o.userData.unit==null&&!o.userData.job)o=o.parent
- if(o?.userData.job){view(3);track=o.userData.job;break}
- if(o){inspect(o.userData.unit);break}
- }
- }
- drag=null
+const range = (id, name, v, min, max, step) =>
+  '<label>' +
+  row(name, '<output id="' + id + 'Out"></output>') +
+  '<input id="' +
+  id +
+  '" type="range" min="' +
+  min +
+  '" max="' +
+  max +
+  '" step="' +
+  step +
+  '" value="' +
+  v +
+  '"></label>'
+function bindRange(id, prop, unit) {
+  const el = $(id)
+  el.oninput = () => {
+    line[prop] = +el.value
+    write(id + 'Out', el.value + ' ' + unit)
+  }
+  el.onchange = () =>
+    line.event((id === 'speed' ? 'سرعة النقل' : 'حد المطابقة') + ' • ' + el.value + ' ' + unit)
+  el.oninput()
 }
-canvas.onwheel=e=>radius=clamp(radius*Math.exp(e.deltaY*.001),2,26)
-function move(dt,now){
- const key=c=>keys[c]||0
- const walk=mode===1,free=walk||mode===2
- yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.45
- pitch=clamp(pitch+(key('ArrowUp')-key('ArrowDown'))*dt*(free?-1:1.0),free?-1.45:.04,1.49)
- if(mode===4){let t=(now-start)/1000;yaw=Math.sin(.19*t)*1.22;radius=12+Math.cos(t*.31)*3;pitch=.32+.14*Math.sin(.33*t);target.x=3.4*Math.sin(.19*t)}
- if(mode===3){let j=line.jobs.find(j=>j.id===track)??line.jobs.at(-1);if(j){track=j.id;target.set(j.x,j.y+.23,j.z)}}
- forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw))
- if(free){
- let speed=dt*(key('ShiftLeft')?6:3)
- let v=forward.multiplyScalar(key('KeyW')-key('KeyS')).addScaledVector(right,key('KeyD')-key('KeyA')).normalize().multiplyScalar(speed)
- const p=camera.position
- for(let axis of ['x','z']){
- let last=p[axis],max=axis==='x'?16.7:10.65;p[axis]=clamp(last+v[axis],-max,max)
- if(walk&&solids.some(([x,z,a,b])=>Math.abs(x-p.x)<a+.32&&Math.abs(z-p.z)<b+.32))p[axis]=last
- }
- if(!walk)p.y=clamp(p.y+(key('KeyE')-key('KeyQ'))*speed,.35,24)
- camera.rotation.set(-pitch,yaw,0,'YXZ')
- }else{
- camera.position.setFromSphericalCoords(radius,Math.PI/2-pitch,yaw).add(target);camera.lookAt(target)
- }
+function inspect(i) {
+  view(0)
+  const u = line.m[i]
+  openPanel(
+    'inspect',
+    u.name,
+    '<p>' +
+      u.description +
+      '</p>' +
+      row('المحطة', num(u.code)) +
+      row('الحالة', '<span id="current"></span>') +
+      row('استغلال زمن التشغيل', '<b id="util"></b>') +
+      '<div id="diagnosis"></div>' +
+      (i === 1
+        ? range('speed', 'سرعة النقل', line.speed, 0.4, 1.6, 0.1)
+        : i === 3
+          ? range('limit', 'حدّ الانحراف المقبول', line.limit, 0.04, 0.21, 0.01)
+          : '') +
+      '<div class="pair"><button id="off"></button><button class="warn" id="fail"></button></div><div class="pair"><button id="all">كل المحطات</button></div>',
+  )
+  selected = i
+  camera.setViewOffset(
+    innerWidth,
+    innerHeight,
+    Math.min(185, innerWidth * 0.155),
+    0,
+    innerWidth,
+    innerHeight,
+  )
+  target.set(...focus[i])
+  radius = i === 1 ? 10 : 6.85
+  yaw = i === 4 ? 0.5 : -0.52
+  pitch = 0.31
+  if (i === 1) bindRange('speed', 'speed', 'm/s')
+  if (i === 3) bindRange('limit', 'limit', 'mm')
+  $('fail').onclick = () => {
+    line.switch(i, 'fault')
+    refresh()
+  }
+  $('off').onclick = () => {
+    line.switch(i, 'off')
+    refresh()
+  }
+  $('all').onclick = () => {
+    view(0)
+    open('machines')
+  }
+  refresh()
 }
-let last=performance.now(),lastUI=0,fpsTime=last,frames=0
-function frame(now){
- let dt=clamp((now-last)/1000,0,.25);last=now
- tick.advance(dt*scale,()=>line.step());move(Math.min(dt,.08),now)
- draw(line,selected,section)
- updatePins();frames++
- if(now-lastUI>110){refresh();lastUI=now}
- if(now-fpsTime>1100){write('fps',Math.round(frames*1000/(now-fpsTime))+' FPS  •  ×'+scale);fpsTime=now;frames=0}
- if($('loading'))$('loading').remove()
- requestAnimationFrame(frame)
+function options(labels, index) {
+  return labels
+    .map((v, i) => '<option ' + (i === index ? 'selected' : '') + '>' + v + '</option>')
+    .join('')
 }
-document.addEventListener('visibilitychange',()=>{last=performance.now()})
+function open(name) {
+  if (panel === name) {
+    closePanel()
+    return
+  }
+  if (selected != null) view(0)
+  if (name === 'machines') {
+    openPanel(
+      name,
+      'محطات الخط',
+      '<p>اختر محطة لمعاينتها وتجربة عطل أو عزلها عن الخط.</p>' +
+        line.m
+          .map(
+            (u, i) =>
+              '<button class="machine" id="unit' +
+              i +
+              '"><span class="num">' +
+              u.code +
+              '</span><strong>' +
+              u.name +
+              '</strong><small id="u' +
+              i +
+              '"></small></button>',
+          )
+          .join('') +
+        '<div class="pair"><button id="follow">تتبّع أحدث لوحة</button></div>',
+    )
+    line.m.forEach((u, i) => ($('unit' + i).onclick = () => inspect(i)))
+    $('follow').onclick = () => view(3)
+  }
+  if (name === 'lab') {
+    const snapshot = Object.assign(Object.create(Line.prototype), structuredClone(line))
+    openPanel(
+      name,
+      'مختبر القرار',
+      '<p>مقارنة 120 ثانية افتراضية من لحظة ' +
+        stamp(snapshot.clock) +
+        ' دون تعديل الخط. تبقى حالات العزل والتعليق والطوارئ سارية.</p>' +
+        range('trialSpeed', 'سرعة بديلة', line.speed, 0.4, 1.6, 0.1) +
+        range('trialLimit', 'حدّ قبول بديل', line.limit, 0.04, 0.21, 0.01) +
+        '<label class="row">إصلاح الأعطال في البديل<input type="checkbox" id="repair" checked></label><div id="comparison"></div><div class="pair"><button id="retake">التقاط حالة جديدة</button></div>',
+    )
+    function simulate() {
+      let p = {
+        speed: +$('trialSpeed').value,
+        limit: +$('trialLimit').value,
+        repair: $('repair').checked,
+      }
+      write('trialSpeedOut', p.speed + ' m/s')
+      write('trialLimitOut', p.limit + ' mm')
+      let { before: a, after: b } = compare(snapshot, p)
+      let limit = Math.max(1, a.good, b.good)
+      let curve = (series, col) =>
+        '<polyline fill="none" stroke-width="2.5" stroke="' +
+        col +
+        '" points="2,67 ' +
+        series.map((v, i) => (i + 1) * 23 + ',' + (67 - (62 * v) / limit)).join(' ') +
+        '"/>'
+      let metric = (name, k) =>
+        '<div class="compare"><span>' +
+        name +
+        '</span><b>' +
+        a[k].toFixed(k === 'queued' ? 1 : 0) +
+        '</b><b>' +
+        b[k].toFixed(k === 'queued' ? 1 : 0) +
+        '</b></div>'
+      html(
+        'comparison',
+        '<div class="compare"><span>نتائج المحاكاة</span><span>الحالي</span><span>البديل</span></div>' +
+          metric('المخزّن الجديد', 'good') +
+          metric('المرفوض الجديد', 'bad') +
+          metric('قيد الإنتاج بالنهاية', 'wip') +
+          metric('ثواني التراكم', 'queued') +
+          '<svg aria-label="تراكم الوحدات المقبولة كل عشر ثوان" viewBox="0 0 280 72"><path d="M2 5V67H278" stroke="#526472" fill="none"/>' +
+          curve(a.series, '#ffb75e') +
+          curve(b.series, '#61eed7') +
+          '</svg><small>المخزّن التراكمي بفاصل 10 ثوانٍ. قد يتطابق المنحنيان.</small>',
+      )
+    }
+    for (let id of ['trialSpeed', 'trialLimit', 'repair']) $(id).oninput = simulate
+    $('retake').onclick = () => {
+      closePanel()
+      open('lab')
+    }
+    simulate()
+  }
+  if (name === 'events') {
+    openPanel(
+      name,
+      'سجل الأحداث',
+      '<div class="pair"><button id="export">تصدير بيانات الوردية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>',
+    )
+    $('export').onclick = () => {
+      const a = document.createElement('a')
+      a.download = 'ATLAS-01-' + Math.floor(line.clock) + '.json'
+      a.href = URL.createObjectURL(
+        new Blob(
+          [
+            JSON.stringify(
+              { version: 1, units: 'm, s, mm for deviation', stages, line, benchmark: result },
+              null,
+              2,
+            ),
+          ],
+          { type: 'application/json' },
+        ),
+      )
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    }
+  }
+  if (name === 'stats') openPanel(name, 'الأداء والتدفق', '<div id="stats"></div>')
+  if (name === 'settings') {
+    openPanel(
+      name,
+      'إعدادات التجربة',
+      row(
+        'دقّة العرض',
+        '<select id="quality">' + options(['اقتصادية', 'متوازنة', 'عالية'], quality) + '</select>',
+      ) +
+        row(
+          'سرعة الزمن',
+          '<select dir="ltr" id="scale">' +
+            options(['× 0.5', '× 1', '× 2', '× 4'], [0.5, 1, 2, 4].indexOf(scale)) +
+            '</select>',
+        ) +
+        range('speed', 'سرعة النقل', line.speed, 0.4, 1.6, 0.1) +
+        range('limit', 'حدّ الانحراف المقبول', line.limit, 0.04, 0.21, 0.01) +
+        '<p>تُطبَّق عتبة المطابقة عند اكتمال فحص كل وحدة. وضع العرض الاقتصادي يخفّض الدقة ويلغي ظلال الشمس.</p><div class="pair"><button id="bench">قياس الأداء لمدة 10 ثوانٍ</button></div><div id="result"></div>',
+    )
+    $('bench').onclick = () => {
+      benchmark = {
+        start: performance.now(),
+        frames: 0,
+        ms: [],
+        quality,
+        width: canvas.width,
+        height: canvas.height,
+        mode: modes[mode],
+      }
+      result = null
+      notify('بدأ القياس. أبقِ نافذة المصنع ظاهرة لمدة 10 ثوانٍ.')
+    }
+    $('quality').onchange = (e) => {
+      quality = e.target.selectedIndex
+      resize()
+    }
+    $('scale').onchange = (e) => (scale = [0.5, 1, 2, 4][e.target.selectedIndex])
+    bindRange('speed', 'speed', 'm/s')
+    bindRange('limit', 'limit', 'mm')
+  }
+  if (name === 'help')
+    openPanel(
+      name,
+      'دليل الاستكشاف',
+      '<p>انقر آلة لفحصها أو لوحة لتتبّعها. اسحب بالفأرة لتغيير الزاوية واستخدم العجلة للتقريب.</p>' +
+        [
+          ['الكاميرات', '1 – 5'],
+          ['الحركة', 'W A S D'],
+          ['تسريع الحركة', 'Shift'],
+          ['ارتفاع / انخفاض', 'E / Q'],
+          ['توجيه الكاميرا', '← ↑ ↓ →'],
+          ['تعليق / تشغيل', 'Space'],
+          ['كشف السقف والمكبس', 'X'],
+          ['إخفاء الواجهة', 'H'],
+          ['العودة إلى النظرة العامة', 'Esc'],
+        ]
+          .map(([a, b]) => row(a, '<kbd>' + b + '</kbd>'))
+          .join('') +
+        '<p>جرّب تعطيل الفحص Q01، ثم راقب تراكم اللوحات أمامه. أصلح العطل وتابع زوال الاختناق.</p>',
+    )
+  if (name === 'reset') {
+    openPanel(
+      name,
+      'وردية جديدة',
+      '<p>سيبدأ الخط فارغًا وتُصفّر العدادات والأعطال والإعدادات التشغيلية. يمكنك تصدير البيانات من سجل الأحداث قبل البدء.</p><div class="pair"><button id="confirm" class="positive">بدء وردية</button><button id="cancel">إلغاء</button></div>',
+    )
+    $('confirm').onclick = () => {
+      line = new Line(false)
+      tick = new Ticker()
+      scale = 1
+      view(0)
+      refresh()
+    }
+    $('cancel').onclick = closePanel
+  }
+  refresh()
+}
+const pins = line.m.map((u, i) => {
+  const b = document.createElement('button')
+  b.className = 'pin'
+  b.title = u.name
+  b.dir = 'ltr'
+  b.innerHTML = '<i></i>' + u.code
+  b.onclick = () => inspect(i)
+  $('pins').append(b)
+  return b
+})
+const anchors = [
+  [-7.35, 4.15, 1.35],
+  [-4, 1.95, 0],
+  [-1.35, 3.99, 0],
+  [2.25, 3.48, 0],
+  [7.35, 4.15, 1.35],
+].map((p) => new T.Vector3(...p))
+function updatePins() {
+  const visible = showPins && mode === 0 && selected === null
+  $('pins').hidden = !visible
+  if (!visible) return
+  const placed = []
+  pins.forEach((b, i) => {
+    let p = anchors[i].clone().project(camera)
+    let x = (innerWidth * (p.x + 1)) / 2,
+      y = (innerHeight * (1 - p.y)) / 2
+    b.hidden =
+      p.z > 1 ||
+      p.z < 0 ||
+      y < 117 ||
+      y > innerHeight - 100 ||
+      x < 32 ||
+      x > innerWidth - 102 ||
+      placed.some(([a, c]) => Math.abs(a - x) < 65 && Math.abs(c - y) < 37)
+    if (!b.hidden) {
+      placed.push([x, y])
+      b.style.left = x + 'px'
+      b.style.top = y + 'px'
+    }
+    b.classList.toggle('warn', line.m[i].fault || line.m[i].off || line.trip)
+  })
+}
+document.querySelectorAll('[data-icon]').forEach((b) => {
+  b.innerHTML = icon(b.dataset.icon)
+  b.setAttribute('aria-label', b.title)
+})
+document.querySelectorAll('[data-panel]').forEach((b) => (b.onclick = () => open(b.dataset.panel)))
+$('pause').onclick = () => {
+  line.toggle()
+  refresh()
+}
+$('trip').onclick = () => {
+  line.emergency()
+  refresh()
+}
+$('reset').onclick = () => open('reset')
+$('labels').onclick = () => {
+  $('labels').classList.toggle('active', (showPins = !showPins))
+}
+$('cut').onclick = () => {
+  $('cut').classList.toggle('active', (section = !section))
+  notify(section ? 'كشف السقف وواجهة المكبس' : 'استعادة الأغطية')
+}
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    notify('استخدم F11 لملء الشاشة')
+  }
+}
+$('statusNote').onclick = () => {
+  const i = line.m.findIndex((u) => u.fault || u.off)
+  if (i >= 0) inspect(i)
+  else open('machines')
+}
+function refresh() {
+  const l = line,
+    problem = l.m.find((u) => u.fault || u.off)
+  write('clock', stamp(l.clock))
+  write('good', l.good)
+  write('bad', l.bad)
+  write('wip', l.jobs.length)
+  write('yield', l.quality)
+  html(
+    'state',
+    '<i></i>' +
+      (l.trip
+        ? 'طوارئ'
+        : l.paused
+          ? 'معلّق'
+          : problem
+            ? 'تدخّل مطلوب'
+            : l.hold > 2
+              ? 'تراكم'
+              : 'قيد التشغيل'),
+  )
+  $('state').classList.toggle('warn', !!problem || l.trip)
+  html('pause', icon(l.stopped ? 'play' : 'pause', 18) + (l.stopped ? 'تشغيل' : 'تعليق'))
+  $('pause').disabled = l.trip
+  html('trip', icon('stop', 18) + (l.trip ? 'رفع القفل' : 'طوارئ'))
+  write(
+    'statusNote',
+    l.trip
+      ? 'إيقاف طارئ • ارفع القفل ثم اضغط تشغيل'
+      : problem
+        ? problem.code +
+          ' • ' +
+          problem.name +
+          ' • ' +
+          (problem.fault ? 'عطل' : 'معزولة') +
+          (l.hold > 2 ? ' • تراكم' : '')
+        : '',
+  )
+  if (mode === 3) {
+    const j = l.jobs.find((j) => j.id === track) ?? l.archive.find((j) => j.id === track)
+    html(
+      'tracking',
+      j
+        ? row('الوحدة', num('AX-' + String(j.id).padStart(4, '0'))) +
+            row(
+              j.stage === 7 ? (j.pass ? 'أودعت في المخزن' : 'أودعت في العزل') : stages[j.stage],
+              num(((j.exit ?? l.clock) - j.entry).toFixed(1) + ' s'),
+            ) +
+            (j.pass === undefined
+              ? ''
+              : row(
+                  j.pass ? 'مطابقة' : 'مرفوضة',
+                  num(j.error.toFixed(3) + ' / ' + j.limit.toFixed(2) + ' mm'),
+                ))
+        : 'انتظار أول وحدة',
+    )
+  } else html('tracking', '')
+  if (panel === 'inspect') {
+    let u = l.m[selected]
+    write('current', l.status(selected))
+    write('util', pct(u.busy, l.running))
+    write('off', u.off ? 'إعادة التوصيل' : 'عزل المحطة')
+    write('fail', u.fault ? 'إصلاح العطل' : 'إحداث عطل')
+    html('diagnosis', u.fault || u.off ? '<p class="bad">' + u.impact + '</p>' : '')
+  }
+  if (panel === 'machines')
+    l.m.forEach((u, i) => {
+      write('u' + i, l.status(i))
+      $('u' + i).className = u.fault || u.off ? 'bad' : u.active ? 'ok' : ''
+    })
+  if (panel === 'settings') {
+    $('bench').disabled = !!benchmark
+    html(
+      'result',
+      benchmark
+        ? row('زمن القياس', num(Math.floor((performance.now() - benchmark.start) / 1000) + ' s'))
+        : result
+          ? row('متوسط آخر اختبار', num(result.meanFPS + ' FPS')) +
+            row('زمن الإطار عند المئين 95', num(result.p95ms + ' ms')) +
+            row('أبعاد الرسم', num(result.width + ' × ' + result.height)) +
+            '<small>تُضمَّن النتيجة في ملف تصدير الوردية.</small>'
+          : '',
+    )
+  }
+  if (panel === 'events')
+    html(
+      'log',
+      l.log
+        .map(
+          (e) =>
+            '<div class="row"><div class="' +
+            e.type +
+            '">' +
+            e.msg +
+            '</div><time>' +
+            stamp(e.time) +
+            '</time></div>',
+        )
+        .join(''),
+    )
+  if (panel === 'stats')
+    html(
+      'stats',
+      row('إجمالي الوارد', num(l.created)) +
+        row('المفروز في آخر 60 ثانية', num(l.rate)) +
+        row('زمن التشغيل', num(stamp(l.running))) +
+        row('التعليق والطوارئ', num(stamp(l.down))) +
+        row('الأعطال المسجّلة', num(l.failures)) +
+        row('مدة التراكم الحالي', num(l.hold.toFixed(1) + ' s')) +
+        '<h3>استغلال المحطات</h3>' +
+        l.m
+          .map(
+            (u) =>
+              row(u.name, num(pct(u.busy, l.running))) +
+              '<div class="meter"><div style="width:' +
+              pct(u.busy, l.running) +
+              '"></div></div>',
+          )
+          .join('') +
+        '<p>نسبة زمن النشاط إلى زمن تشغيل الخط. يستمر احتساب زمن التشغيل أثناء العطل الموضعي.</p>',
+    )
+}
+$('night').onclick = () => world.lighting($('night').classList.toggle('active'))
+view(0)
+refresh()
+window.onkeydown = (e) => {
+  if (e.target.matches?.('input,select') && e.code !== 'Escape') return
+  keys[e.code] = 1
+  if (e.code === 'Space') e.preventDefault()
+  if (e.repeat) return
+  if (e.code === 'Escape') {
+    document.body.classList.remove('clean')
+    view(0)
+  }
+  if (e.code === 'Space') $('pause').click()
+  if (e.code === 'KeyX') $('cut').click()
+  if (e.code === 'KeyH') document.body.classList.toggle('clean')
+  if (/^Digit[1-5]$/.test(e.code)) view(+e.code.slice(-1) - 1)
+}
+window.onkeyup = (e) => (keys[e.code] = 0)
+window.onblur = () => {
+  keys = {}
+  drag = null
+}
+canvas.onpointercancel = () => (drag = null)
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId)
+  drag = [e.clientX, e.clientY, 0]
+}
+canvas.onpointermove = (e) => {
+  if (!drag) return
+  let dx = e.clientX - drag[0],
+    dy = e.clientY - drag[1]
+  drag = [e.clientX, e.clientY, drag[2] + Math.abs(dx) + Math.abs(dy)]
+  yaw -= dx * 0.006
+  pitch += dy * 0.006 * (mode === 1 || mode === 2 ? 1 : -1)
+}
+canvas.onpointerup = (e) => {
+  if (drag && drag[2] < 5) {
+    const ray = new T.Raycaster()
+    ray.setFromCamera(
+      { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 },
+      camera,
+    )
+    for (let { object: o } of ray.intersectObjects(targets, true)) {
+      let root = o,
+        ok = true
+      while (root) {
+        if (!root.visible) ok = false
+        root = root.parent
+      }
+      if (!ok) continue
+      while (o && o.userData.unit == null && !o.userData.job) o = o.parent
+      if (o?.userData.job) {
+        view(3)
+        track = o.userData.job
+        break
+      }
+      if (o) {
+        inspect(o.userData.unit)
+        break
+      }
+    }
+  }
+  drag = null
+}
+canvas.onwheel = (e) => (radius = clamp(radius * Math.exp(e.deltaY * 0.001), 2, 26))
+function move(dt, now) {
+  const key = (c) => keys[c] || 0
+  const walk = mode === 1,
+    free = walk || mode === 2
+  yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.45
+  pitch = clamp(
+    pitch + (key('ArrowUp') - key('ArrowDown')) * dt * (free ? -1 : 1.0),
+    free ? -1.45 : 0.04,
+    1.49,
+  )
+  if (mode === 4) {
+    let t = (now - start) / 1000
+    yaw = -0.81 * Math.cos(0.19 * t)
+    radius = 11.2 + Math.cos(t * 0.31) * 2.6
+    pitch = 0.324 + 0.149 * Math.sin(0.33 * t)
+    target.x = -3.65 * Math.cos(0.19 * t)
+  }
+  if (mode === 3) {
+    let j = line.jobs.find((j) => j.id === track)
+    if (!j) {
+      const last = line.archive.find((j) => j.id === track)
+      if (last && line.running - last.arrival < 1.8) j = last
+      else j = line.jobs.at(-1)
+    }
+    if (j) {
+      track = j.id
+      target.set(j.x, j.y + 0.23, j.z)
+    }
+  }
+  forward.set(-Math.sin(yaw), 0, -Math.cos(yaw))
+  right.set(Math.cos(yaw), 0, -Math.sin(yaw))
+  if (free) {
+    let speed = dt * (key('ShiftLeft') ? 6 : 3)
+    let v = forward
+      .multiplyScalar(key('KeyW') - key('KeyS'))
+      .addScaledVector(right, key('KeyD') - key('KeyA'))
+      .normalize()
+      .multiplyScalar(speed)
+    const p = camera.position
+    for (let axis of ['x', 'z']) {
+      let last = p[axis],
+        max = axis === 'x' ? 16.7 : 10.65
+      p[axis] = clamp(last + v[axis], -max, max)
+      if (
+        walk &&
+        solids.some(([x, z, a, b]) => Math.abs(x - p.x) < a + 0.32 && Math.abs(z - p.z) < b + 0.32)
+      )
+        p[axis] = last
+    }
+    if (!walk) p.y = clamp(p.y + (key('KeyE') - key('KeyQ')) * speed, 0.35, 24)
+    camera.rotation.set(-pitch, yaw, 0, 'YXZ')
+  } else {
+    camera.position.setFromSphericalCoords(radius, Math.PI / 2 - pitch, yaw).add(target)
+    camera.lookAt(target)
+  }
+}
+let last = performance.now(),
+  lastUI = 0,
+  fpsTime = last,
+  frames = 0
+function frame(now) {
+  let dt = clamp((now - last) / 1000, 0, 1)
+  last = now
+  tick.advance(dt * scale, () => line.step())
+  move(Math.min(dt, 0.08), now)
+  draw(line, selected, section, mode !== 1 && mode !== 2)
+  updatePins()
+  frames++
+  if (benchmark) {
+    const b = benchmark
+    if (
+      canvas.width !== b.width ||
+      canvas.height !== b.height ||
+      quality !== b.quality ||
+      b.mode !== modes[mode] ||
+      document.hidden
+    ) {
+      benchmark = null
+      notify('أُلغي القياس لتغيّر شروط العرض')
+    } else if (now > b.start) {
+      if (b.last) b.ms.push(now - b.last)
+      else b.start = now
+      b.frames++
+      b.last = now
+      if (now - b.start >= 10000) {
+        const { ms, ...info } = b
+        result = {
+          ...info,
+          seconds: (now - b.start) / 1000,
+          meanFPS: +((1000 * ms.length) / (now - b.start)).toFixed(1),
+          p95ms: +ms.sort((a, b) => a - b)[Math.ceil(ms.length * 0.95) - 1].toFixed(1),
+        }
+        benchmark = null
+        notify('انتهى قياس الأداء • ' + result.meanFPS + ' FPS')
+      }
+    }
+  }
+  if (now - lastUI > 110) {
+    refresh()
+    lastUI = now
+  }
+  if (now - fpsTime > 1100) {
+    write('fps', Math.round((frames * 1000) / (now - fpsTime)) + ' FPS  •  ×' + scale)
+    fpsTime = now
+    frames = 0
+  }
+  if ($('loading')) $('loading').remove()
+  requestAnimationFrame(frame)
+}
+document.addEventListener('visibilitychange', () => {
+  last = performance.now()
+  if (document.hidden) benchmark = null
+})
 requestAnimationFrame(frame)

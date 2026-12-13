@@ -1,0 +1,42 @@
+# Validation · AWE-001-C01 · v0.3.0
+
+13 December 2026. The results concern this virtual cell only. No physical machine or owner laptop was involved.
+
+| Scope | Result | Evidence |
+|---|---|---|
+| Line tests, Node 24.24.0 | PASS | [14 of 14](evidence/simulation.txt). Cold start, endpoint, identity, fault/recovery at each of five stations, strict vs loose threshold, pause latch and combined isolation/fault |
+| Accounting under disturbance | PASS | Two simulated hours. Deterministic fault/isolation toggles and speed changes. Sampled every 13 ticks for conservation, ordering, spacing, unique active IDs, pool capacity and trace shape. Verified output after restoration |
+| Fixed timestep | PASS | Equal serialized state after 180 s partitioned into 15, 30, 60 and 144 callbacks/s. This tests the accumulator independently of the GPU |
+| Decision lab | PASS | Source state unchanged, alternative equals actual replay of repair, identical alternatives agree, emergency respected |
+| Robot geometry | PARTIALLY VERIFIED | Sampled wrist distances and base clearance at 501 progress values per path. No comprehensive interference, load or dynamics study |
+| Firefox 153.0, Linux, virtual display and software GL | PASS | [18 checks](evidence/firefox.txt) |
+| Chromium 138.0.7204.0, Linux headless, SwiftShader | PASS | [18 checks](evidence/chromium.txt) |
+| Standalone Firefox headless without display | FAIL | WebGL context creation exhausted available drivers. Retested in windowed Firefox on Xvfb successfully |
+| Camera and visual review | PARTIALLY VERIFIED | Inspected real overview, walking, station, tracking, day and night views. No exhaustive angle, collision, resolution or accessibility matrix |
+| Target HP, Edge, native Ubuntu performance | NOT TESTED | No target hardware or Edge in this run |
+| Automatic browser launch from a graphical Ubuntu desktop | NOT TESTED | Automated browser runs used the local server with NO_BROWSER=1 |
+
+Browser checks use a mix of DOM activation, keyboard input, canvas mouse picking, downloads and state assertions. They include local-only subresource URLs, UI pause and emergency lock, station failure and repair, isolation, experiment panel, speed, tracking ID, shift reset, keyboard pause, benchmark export, conservation in the JSON and absence of uncaught page errors. The same test also captures views without pixel-based assertions.
+
+## Timing sample
+
+One 10 s callback sample per browser at 1120 × 680, balanced mode, open settings panel and running overview. These VMs used different software rendering paths. Do not generalize these values to native graphics or rank the browsers by them.
+
+| Rendering path | Mean FPS | Frame interval p95 |
+|---|---:|---:|
+| Firefox with software GL | 17.5 | 84.9 ms |
+| Chromium with SwiftShader | 3.2 | 350 ms |
+
+Software rendering was particularly slow in Chromium. The economy preset disables directional shadow maps and reduces drawing resolution. No target-device FPS claim is made. A 12 s silent MP4 was rendered from the actual WebGL canvas at controlled frame times (216 images at 18 fps). It is an offline illustration of the animation. It does not measure live playback speed.
+
+## Reproduction
+
+Run `node --test test.mjs` from the project root with modern Node. For optional UI checks, start `NO_BROWSER=1 PORT=8765 bash start.sh` and use another terminal with Python Playwright and matching test browsers installed. Run `python3 browser_test.py` or `ENGINE=firefox python3 browser_test.py` with a graphical display. Set BROWSER_PATH for a custom executable and SHOTS for the screenshot directory. Only Python 3 and a WebGL 2 browser are required for ordinary use.
+
+## Issues found and actions
+
+- A carrier initially stopped a few floating-point units short of the unloading condition. The endpoint now accepts a numerical tolerance. A cold-start regression checks first delivery.
+- A foreground runway and later a pipe run crossed the opening view. Close walls and overhead structures are selectively hidden. Details may still occlude the camera during manual flight.
+- The first station panel could hide the manipulator. Off-axis projection now reserves panel space. Some narrow windows still require scrolling or closing a panel.
+- A synthetic key dispatched directly on the window by a capture script exposed a missing event-target guard. Added the guard and reran browser checks with actual keyboard input.
+- Station absorption and dispatch are simplified, sensors use synthetic deviations and rack capacity is not simulated. The animated port receives units following a logical hand-off. A production pause freezes operating motion but the shift clock keeps counting.

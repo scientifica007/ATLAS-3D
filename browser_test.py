@@ -47,6 +47,14 @@ with sync_playwright() as pw:
 
     check(int(text("#good")) > 0, "boot")
     snap("overview")
+    page.locator("#full").click()
+    page.wait_for_timeout(900)
+    fullscreen = page.evaluate("!!document.fullscreenElement")
+    if fullscreen:
+        page.locator("#full").click()
+        page.wait_for_function("!document.fullscreenElement")
+        page.wait_for_timeout(500)
+    print("fullscreen supported", fullscreen, flush=True)
     click("#night")
     snap("night")
     click("#night")
@@ -74,6 +82,9 @@ with sync_playwright() as pw:
     click("#all")
     click("[data-panel=lab]")
     check("المخزّن الجديد" in text("#comparison"), "lab")
+    page.locator("#trialSpeed").evaluate(
+        'e=>{e.value=1.4;e.dispatchEvent(new Event("input"))}'
+    )
     snap("lab")
     click("[data-panel=machines]")
     click("#unit3")
@@ -90,6 +101,8 @@ with sync_playwright() as pw:
     check(bool(text("#panel") or "AX-" in text("#tracking")), "canvas pick")
     page.keyboard.press("Escape")
     click("[data-panel=settings]")
+    page.select_option("#quality", index=2)
+    page.wait_for_timeout(450)
     page.select_option("#quality", index=0)
     page.select_option("#scale", index=3)
     page.locator("#speed").evaluate(
@@ -101,6 +114,7 @@ with sync_playwright() as pw:
     page.keyboard.down("w")
     page.wait_for_timeout(700)
     page.keyboard.up("w")
+    page.keyboard.press("m")
     snap("walk")
     page.keyboard.press("3")
     page.keyboard.down("e")
@@ -128,6 +142,122 @@ with sync_playwright() as pw:
     check(
         data["created"] == data["good"] + data["bad"] + len(data["jobs"]),
         "export & conservation",
+    )
+    click("#toSession")
+    check(page.locator("#saveSession").count() == 1, "journal via events")
+    page.select_option("#rating", index=4)
+    page.fill("#notes", "تجربة آلية للتحقق من الملف")
+    page.keyboard.type(" mJ 2 ")
+    check(page.locator(".markerNote").count() == 1, "notes ignore hotkeys")
+    page.fill(".markerNote textarea", "الحركة في الممر")
+    page.keyboard.press("Escape")
+    page.locator("#experience").click()
+    check(page.input_value("#notes").endswith(" mJ 2 "), "note retention")
+    snap("journal")
+    page.locator("#route summary").click()
+    snap("route")
+    check(page.locator("#route svg polyline").count() >= 2, "map segments")
+
+    def save():
+        with page.expect_download() as d:
+            click("#saveSession")
+        check(
+            d.value.suggested_filename.startswith("ATLAS-Experience-v0.4.0-"),
+            "filename",
+        )
+        d.value.save_as(where / "session.json")
+        return json.loads((where / "session.json").read_text())
+
+    session = save()
+    check(session["schema"] == "atlas3d.experience/1", "schema")
+    events = session["events"]
+    actions = [e["type"] for e in events]
+    check(
+        ["emergency", "unlock", "resume"]
+        == actions[actions.index("emergency") : actions.index("emergency") + 3],
+        "emergency timeline",
+    )
+    check(
+        session["feedback"]["ratingOutOf5"] == 4
+        and len(session["marks"]) == 1
+        and session["marks"][0]["note"] == "الحركة في الممر",
+        "feedback & marker",
+    )
+    check(
+        session["summary"]["distanceM"]["walk"] > 0
+        and session["summary"]["distanceM"]["flight"] > 0,
+        "camera distances",
+    )
+    check(
+        {p["view"] for p in session["route"]} == {"walk", "flight"}, "route coordinates"
+    )
+    if fullscreen:
+        check(
+            [e["enabled"] for e in events if e["type"] == "fullscreen"]
+            == [True, False],
+            "fullscreen changes",
+        )
+    else:
+        check("fullscreen-denied" in actions, "fullscreen denied event")
+    check(all(session["summary"]["viewMs"].values()), "view durations")
+    check(
+        session["summary"]["shiftCount"] == 2
+        and session["completedShifts"][0]["end"]["balanced"],
+        "previous shift",
+    )
+    check(
+        len(session["performance"]["benchmarks"]) == 1
+        and len(session["performance"]["samples"]) > 0,
+        "metrics",
+    )
+    check(
+        any(
+            e["type"] == "lab-trial"
+            and e["proposal"]["speed"] == 1.4
+            and len(e["after"]["series"]) == 12
+            for e in events
+        ),
+        "alternative speed & forecast",
+    )
+    check(
+        any(e["type"] == "quality" and e["quality"] == "high" for e in events),
+        "high quality",
+    )
+    check(
+        all(
+            key in actions
+            for key in ["night", "cutaway", "fault", "isolation", "pause", "time-scale"]
+        ),
+        "controls",
+    )
+    check(
+        not any(
+            v in json.dumps(session)
+            for v in [
+                "127.0.0.1",
+                "Mozilla/",
+                "KeyW",
+                "KeyM",
+                "localhost",
+                "userAgent",
+                "file://",
+            ]
+        ),
+        "metadata minimization",
+    )
+    import subprocess
+
+    subprocess.run(
+        ["node", "check-session.mjs", str(where / "session.json")], check=True
+    )
+    check(True, "replay & final counts")
+    click("#close")
+    page.keyboard.press("j")
+    second = save()
+    check(
+        second["summary"]["actions"] > session["summary"]["actions"]
+        and second["marks"] == session["marks"],
+        "repeat export",
     )
     check(
         all(

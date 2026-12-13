@@ -1,4 +1,5 @@
 const shapes = {
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   lab: 'M8 3h8M10 3v6l-7 11h18L14 9V3M7 14h10',
   moon: 'M21 13a9 9 0 1 1-10-10A8 8 0 0 0 21 13Z',
   orbit: 'M12 2 2 7.5v9L12 22l10-5.5v-9L12 2Zm0 20V12L2 7.5M12 12l10-4.5',

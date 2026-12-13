@@ -589,3 +589,124 @@ body.clean > :not(#world):not(#statusNote) {
   height: 18px;
   accent-color: var(--cyan);
 }
+#tools #experience {
+  color: var(--cyan);
+  background: #2ccdbb18;
+  border-color: #64dac94f;
+  height: 52px;
+  gap: 1px;
+  display: flex;
+  flex-direction: column;
+}
+#experience:after {
+  content: 'JSON';
+  font: bold 10px Arial;
+  letter-spacing: 0.6px;
+}
+#tools #experience:hover {
+  background: #33d7c137;
+}
+button.saveSession,
+button.saveSession:hover:not(:disabled) {
+  width: 100%;
+  background: var(--cyan);
+  color: #082b31;
+  font-weight: 600;
+}
+button.saveSession:hover:not(:disabled) {
+  background: #aafdf0;
+}
+.sessionLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.sessionLabel button {
+  font-size: 13px;
+  padding: 5px 9px;
+}
+.sessionCounts {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  margin: 14px 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.sessionCounts div {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+.sessionCounts div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.sessionCounts b {
+  font: 600 17px monospace;
+}
+textarea {
+  width: 100%;
+  min-height: 68px;
+  border: 1px solid #ffffff30;
+  background: #091824b8;
+  border-radius: 9px;
+  color: white;
+  padding: 8px 10px;
+  font:
+    14px Plex,
+    Arial;
+  resize: vertical;
+  user-select: text;
+  display: block;
+}
+textarea::placeholder {
+  color: #a1b4c4;
+}
+textarea:focus {
+  outline: 1px solid var(--cyan);
+}
+.markerNote {
+  font-size: 13px;
+  color: var(--cyan);
+  display: block;
+  margin-top: 8px;
+}
+.markerNote textarea {
+  margin-top: 5px;
+}
+.privacy {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+#limited {
+  color: #ffd16e;
+}
+@media (max-height: 530px) {
+  #tools {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+  }
+}
+#route {
+  margin: 4px 0 14px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #08172280;
+}
+#route summary {
+  font-size: 14px;
+  color: var(--cyan);
+  cursor: pointer;
+}
+#route svg {
+  width: 100%;
+  margin-top: 6px;
+}
+#route .sessionLabel {
+  margin: 4px 0;
+  font-size: 13px;
+}

@@ -1,0 +1,29 @@
+✔ visible wall time independent of simulated shifts and hidden tab (18.740948ms)
+✔ performance excludes hidden time and configuration boundaries (0.643736ms)
+✔ replay precise ticks, lab baseline, shift reset, emergency and snapshots (140.373538ms)
+✔ route decimation and segment boundaries avoid teleportation (12.228675ms)
+✔ export is non-destructive and user feedback is isolated (16.387532ms)
+✔ bounded retention reports truncated histories and declines incomplete replay (6.227109ms)
+✔ a truncated shift archive is not treated as verifiable (0.833458ms)
+✔ cold start / end of belt / accounting (27.078291ms)
+✔ no spontaneous restart after emergency (9.803111ms)
+✔ fault 0 blocks production and recovers (20.422285ms)
+✔ fault 1 blocks production and recovers (14.16517ms)
+✔ fault 2 blocks production and recovers (6.789936ms)
+✔ fault 3 blocks production and recovers (5.29168ms)
+✔ fault 4 blocks production and recovers (6.980238ms)
+✔ strict and loose optical threshold (23.902313ms)
+✔ time accumulator / frame partitions (35.374335ms)
+✔ sampled wrist reach and base clearance (1.033075ms)
+✔ two virtual hours with deterministic disturbances (113.555903ms)
+✔ counterfactual branches reproduce the live future without mutation (96.66924ms)
+✔ measured deviations and disposition remain attached to the same ID (4.919728ms)
+✔ an isolated and failed station requires both actions to recover (12.956034ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 494.71983

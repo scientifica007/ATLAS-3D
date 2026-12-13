@@ -1,3 +1,4 @@
+import { Session, cameras, presets, round, lineSummary } from './session.mjs'
 import * as T from './vendor/three.module.min.js'
 import { Line, Ticker, clamp, compare } from './line.mjs'
 import { build, focus } from './world.mjs'
@@ -77,6 +78,210 @@ const stamp = (t) =>
 const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
 const num = (v) => '<b>' + v + '</b>'
 const pct = (a, b) => (b ? (100 * a) / b : 0).toFixed(1) + '%'
+const session = new Session(line, performance.now(), document.hidden)
+const log = (type, data) => session.log(type, line, data)
+const display = () => ({
+  view: cameras[mode],
+  quality: presets[quality],
+  night: $('night').classList.contains('active'),
+  cutaway: section,
+  fullscreen: !!document.fullscreenElement,
+  width: canvas.width,
+  height: canvas.height,
+  station: selected === null ? null : line.m[selected].code,
+  scale,
+})
+const pose = () => ({
+  position: camera.position.toArray().map((v) => round(v)),
+  yaw: round(yaw, 3),
+  pitch: round(pitch, 3),
+  radius: mode === 1 || mode === 2 ? null : round(radius),
+  trackedId: mode === 3 ? (track ?? null) : null,
+})
+function markHere() {
+  const entry = session.mark(line, display(), pose())
+  notify('حُفظت العلامة ' + entry.id + ' • يمكنك التعليق عليها في «تجربتي»')
+  if (panel === 'experience') showExperience()
+}
+function downloadSession() {
+  const browser = navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/(\d+)/)
+  const family = { Firefox: 'Firefox', Edg: 'Edge', Chrome: 'Chromium', Version: 'Safari' }
+  const report = session.report(
+    line,
+    browser ? { family: family[browser[1]], major: Number(browser[2]) } : { family: 'other' },
+    display(),
+    pose(),
+  )
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+  )
+  link.download =
+    'ATLAS-Experience-v' +
+    report.version +
+    '-' +
+    new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) +
+    '-' +
+    session.exportCount +
+    '.json'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  notify('طُلب تنزيل ملف التجربة على جهازك')
+}
+function routeMap() {
+  const path = session.route
+  const project = ([x, , z]) => [144 + x * 7, 94 + z * 7]
+  const features = [
+    [-7.35, 1.35, 3.8, 4.4],
+    [7.35, 1.35, 3.8, 4.4],
+    [0, 0, 12, 1.4],
+    [-1.35, 0, 2.2, 2.8],
+    [2.25, 0, 1.5, 2.4],
+    ...[-12, -6, 0, 7, 13].map((x) => [x, -9, 5.5, 2.2]),
+    ...[-13, -7, 0, 7, 13].map((x) => [x, 9.85, 4.1, 3.4]),
+  ]
+  const machines = features
+    .map(
+      ([x, z, w, d], i) =>
+        '<rect x="' +
+        (144 + (x - w / 2) * 7) +
+        '" y="' +
+        (94 + (z - d / 2) * 7) +
+        '" width="' +
+        w * 7 +
+        '" height="' +
+        d * 7 +
+        '" rx="1.8" fill="' +
+        (i < 5 ? '#587e93' : '#284355') +
+        '"/>',
+    )
+    .join('')
+  const tracks = []
+  for (let p of path) {
+    if (p.segment !== tracks.at(-1)?.id) tracks.push({ id: p.segment, view: p.view, points: [] })
+    tracks.at(-1).points.push(project(p.position))
+  }
+  const curves = tracks
+    .map((t) => {
+      const color = t.view === 'walk' ? '#61eed7' : '#ffc371'
+      const [x, y] = t.points.at(-1)
+      return (
+        '<polyline points="' +
+        t.points.map((p) => p.join(',')).join(' ') +
+        '" stroke="' +
+        color +
+        '" stroke-width="2" fill="none"/><circle cx="' +
+        x +
+        '" cy="' +
+        y +
+        '" r="2.7" fill="' +
+        color +
+        '"/>'
+      )
+    })
+    .join('')
+  const dots = session.marks
+    .filter((m) => ['walk', 'flight'].includes(m.display.view))
+    .map((m) => {
+      const [x, y] = project(m.pose.position)
+      return (
+        '<circle cx="' + x + '" cy="' + y + '" fill="#091824" stroke="white" stroke-width="1.5" r="4"/>'
+      )
+    })
+    .join('')
+  return (
+    '<details id="route"><summary>خريطة مساري داخل المصنع</summary><svg viewBox="0 0 288 188" role="img" aria-label="مسار التجول والتحليق من الأعلى"><rect x="18" y="10" width="252" height="168" rx="4" stroke="#496572" fill="#0b1824"/>' +
+    machines +
+    curves +
+    dots +
+    '</svg><div class="sessionLabel"><b class="ok">تجوّل <bdi>' +
+    session.distanceM.walk.toFixed(1) +
+    ' m</bdi></b><b style="color:#ffc371">تحليق <bdi>' +
+    session.distanceM.flight.toFixed(1) +
+    ' m</bdi></b></div><small>لقطة علوية عند فتح اللوحة. الدوائر البيضاء علاماتك في التجوّل والتحليق.</small></details>'
+  )
+}
+
+function showExperience() {
+  // Keep the inspection camera when opening the journal over a selected machine.
+  const prior = selected
+  openPanel(
+    'experience',
+    'تجربتي',
+    '<button class="saveSession" id="saveSession">' +
+      icon('download') +
+      ' تصدير تجربتي <bdi>JSON</bdi></button>' +
+      '<div class="sessionCounts" id="sessionCounts"></div>' +
+      routeMap() +
+      '<label class="sessionLabel">تقييمي للتجربة <small>اختياري</small><select dir="ltr" id="rating">' +
+      options(['دون تقييم', '1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'], session.rating ?? 0) +
+      '</select></label>' +
+      '<textarea id="notes" maxlength="1500" aria-label="ملاحظات التجربة" placeholder="ما الذي أعجبك؟ وما الذي يحتاج إلى تحسين؟"></textarea>' +
+      '<div class="sessionLabel"><strong>علامات التجربة</strong><button id="markNow">إضافة علامة <kbd>M</kbd></button></div>' +
+      '<div id="markList"></div>' +
+      '<p class="privacy">يحفظ الملف محليًا مسارك وتفاعلاتك داخل المصنع، ونتائج المختبر، والأداء، واسم المتصفح وإصداره الرئيسي، وما تكتبه هنا. تجنّب المعلومات الشخصية. صدّر قبل تحديث الصفحة أو إغلاقها.</p><small id="limited"></small>',
+  )
+  if (prior !== null) {
+    selected = prior
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      Math.min(185, innerWidth * 0.155),
+      0,
+      innerWidth,
+      innerHeight,
+    )
+  }
+  $('notes').value = session.note
+  $('notes').oninput = (e) => (session.note = e.target.value)
+  $('rating').onchange = (e) => (session.rating = e.target.selectedIndex || null)
+  $('markNow').onclick = markHere
+  $('saveSession').onclick = downloadSession
+  const list = $('markList')
+  if (!session.marks.length)
+    list.innerHTML =
+      '<p>اضغط <kbd>M</kbd> أثناء التجربة لحفظ موضع الكاميرا وحالة الخط، ثم أضف ملاحظتك هنا.</p>'
+  for (const mark of session.marks.slice().reverse()) {
+    const label = document.createElement('label')
+    label.className = 'markerNote'
+    label.textContent =
+      '#' +
+      mark.id +
+      '  ·  ' +
+      stamp(mark.elapsedMs / 1000) +
+      '  ·  ' +
+      modes[cameras.indexOf(mark.display.view)] +
+      (mark.display.station ? '  ·  ' + mark.display.station : '')
+    const input = document.createElement('textarea')
+    input.rows = 2
+    input.maxLength = 500
+    input.placeholder = 'ملاحظة حول هذه اللحظة…'
+    input.value = mark.note
+    input.oninput = () => (mark.note = input.value)
+    label.append(input)
+    list.append(label)
+  }
+  refresh()
+}
+function experience() {
+  if (panel === 'experience') {
+    if (selected !== null) view(0)
+    else closePanel()
+    return
+  }
+  showExperience()
+}
+$('experience').onclick = experience
+window.addEventListener('error', () => log('runtime-error'))
+window.addEventListener('unhandledrejection', () => log('async-error'))
+canvas.addEventListener('webglcontextlost', () => log('webgl-lost'))
+canvas.addEventListener('webglcontextrestored', () => log('webgl-restored'))
+document.addEventListener('fullscreenchange', () =>
+  log('fullscreen', { enabled: !!document.fullscreenElement }),
+)
+
 function closePanel() {
   camera.clearViewOffset()
   selected = null
@@ -87,6 +292,7 @@ function closePanel() {
 function view(i) {
   clearTimeout(notice)
   write('message', '')
+  session.changeView(cameras[i], line)
   mode = i
   start = performance.now()
   closePanel()
@@ -127,6 +333,7 @@ function head(title) {
 function openPanel(name, title, content) {
   closePanel()
   panel = name
+  log('panel', { name })
   document.querySelector('#tools [data-panel="' + name + '"]')?.classList.add('active')
   $('panel').innerHTML = head(title) + content
   $('panel').scrollTop = 0
@@ -149,7 +356,10 @@ const range = (id, name, v, min, max, step) =>
 function bindRange(id, prop, unit) {
   const el = $(id)
   el.oninput = () => {
-    line[prop] = +el.value
+    if (line[prop] !== +el.value) {
+      line[prop] = +el.value
+      log(prop, { value: line[prop] })
+    }
     write(id + 'Out', el.value + ' ' + unit)
   }
   el.onchange = () =>
@@ -177,6 +387,7 @@ function inspect(i) {
       '<div class="pair"><button id="off"></button><button class="warn" id="fail"></button></div><div class="pair"><button id="all">كل المحطات</button></div>',
   )
   selected = i
+  log('inspect', { station: u.code })
   camera.setViewOffset(
     innerWidth,
     innerHeight,
@@ -193,10 +404,12 @@ function inspect(i) {
   if (i === 3) bindRange('limit', 'limit', 'mm')
   $('fail').onclick = () => {
     line.switch(i, 'fault')
+    log('fault', { station: u.code, enabled: u.fault })
     refresh()
   }
   $('off').onclick = () => {
     line.switch(i, 'off')
+    log('isolation', { station: u.code, enabled: u.off })
     refresh()
   }
   $('all').onclick = () => {
@@ -252,6 +465,7 @@ function open(name) {
         range('trialLimit', 'حدّ قبول بديل', line.limit, 0.04, 0.21, 0.01) +
         '<label class="row">إصلاح الأعطال في البديل<input type="checkbox" id="repair" checked></label><div id="comparison"></div><div class="pair"><button id="retake">التقاط حالة جديدة</button></div>',
     )
+    log('lab-snapshot', { base: lineSummary(snapshot) })
     function simulate() {
       let p = {
         speed: +$('trialSpeed').value,
@@ -261,6 +475,7 @@ function open(name) {
       write('trialSpeedOut', p.speed + ' m/s')
       write('trialLimitOut', p.limit + ' mm')
       let { before: a, after: b } = compare(snapshot, p)
+      log('lab-trial', { proposal: p, before: a, after: b })
       let limit = Math.max(1, a.good, b.good)
       let curve = (series, col) =>
         '<polyline fill="none" stroke-width="2.5" stroke="' +
@@ -300,9 +515,11 @@ function open(name) {
     openPanel(
       name,
       'سجل الأحداث',
-      '<div class="pair"><button id="export">تصدير بيانات الوردية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>',
+      '<button id="toSession" class="saveSession">تصدير تجربتي JSON</button><div class="pair"><button id="export">تصدير بيانات الوردية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>',
     )
+    $('toSession').onclick = experience
     $('export').onclick = () => {
+      log('shift-export')
       const a = document.createElement('a')
       a.download = 'ATLAS-01-' + Math.floor(line.clock) + '.json'
       a.href = URL.createObjectURL(
@@ -341,6 +558,7 @@ function open(name) {
         '<p>تُطبَّق عتبة المطابقة عند اكتمال فحص كل وحدة. وضع العرض الاقتصادي يخفّض الدقة ويلغي ظلال الشمس.</p><div class="pair"><button id="bench">قياس الأداء لمدة 10 ثوانٍ</button></div><div id="result"></div>',
     )
     $('bench').onclick = () => {
+      log('benchmark-start', { display: display() })
       benchmark = {
         start: performance.now(),
         frames: 0,
@@ -355,9 +573,13 @@ function open(name) {
     }
     $('quality').onchange = (e) => {
       quality = e.target.selectedIndex
+      log('quality', { quality: presets[quality] })
       resize()
     }
-    $('scale').onchange = (e) => (scale = [0.5, 1, 2, 4][e.target.selectedIndex])
+    $('scale').onchange = (e) => {
+      scale = [0.5, 1, 2, 4][e.target.selectedIndex]
+      log('time-scale', { scale })
+    }
     bindRange('speed', 'speed', 'm/s')
     bindRange('limit', 'limit', 'mm')
   }
@@ -367,6 +589,8 @@ function open(name) {
       'دليل الاستكشاف',
       '<p>انقر آلة لفحصها أو لوحة لتتبّعها. اسحب بالفأرة لتغيير الزاوية واستخدم العجلة للتقريب.</p>' +
         [
+          ['تجربتي وتصدير JSON', 'J'],
+          ['تسجيل علامة', 'M'],
           ['الكاميرات', '1 – 5'],
           ['الحركة', 'W A S D'],
           ['تسريع الحركة', 'Shift'],
@@ -388,7 +612,9 @@ function open(name) {
       '<p>سيبدأ الخط فارغًا وتُصفّر العدادات والأعطال والإعدادات التشغيلية. يمكنك تصدير البيانات من سجل الأحداث قبل البدء.</p><div class="pair"><button id="confirm" class="positive">بدء وردية</button><button id="cancel">إلغاء</button></div>',
     )
     $('confirm').onclick = () => {
+      const previous = line
       line = new Line(false)
+      session.reset(previous, line)
       tick = new Ticker()
       scale = 1
       view(0)
@@ -447,18 +673,22 @@ document.querySelectorAll('[data-icon]').forEach((b) => {
 document.querySelectorAll('[data-panel]').forEach((b) => (b.onclick = () => open(b.dataset.panel)))
 $('pause').onclick = () => {
   line.toggle()
+  log(line.paused ? 'pause' : 'resume')
   refresh()
 }
 $('trip').onclick = () => {
   line.emergency()
+  log(line.trip ? 'emergency' : 'unlock')
   refresh()
 }
 $('reset').onclick = () => open('reset')
 $('labels').onclick = () => {
   $('labels').classList.toggle('active', (showPins = !showPins))
+  log('labels', { enabled: showPins })
 }
 $('cut').onclick = () => {
   $('cut').classList.toggle('active', (section = !section))
+  log('cutaway', { enabled: section })
   notify(section ? 'كشف السقف وواجهة المكبس' : 'استعادة الأغطية')
 }
 $('full').onclick = async () => {
@@ -466,6 +696,7 @@ $('full').onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.documentElement.requestFullscreen()
   } catch {
+    log('fullscreen-denied')
     notify('استخدم F11 لملء الشاشة')
   }
 }
@@ -558,6 +789,21 @@ function refresh() {
           : '',
     )
   }
+  if (panel === 'experience') {
+    const s = session.summary()
+    html(
+      'sessionCounts',
+      '<div>' +
+        num(stamp(s.visibleMs / 1000)) +
+        '<small>زمن العرض</small></div><div>' +
+        num(s.actions) +
+        '<small>أحداث</small></div><div>' +
+        num(s.shiftCount) +
+        '<small>ورديات</small></div>',
+    )
+    if (Object.values(session.dropped).some(Boolean))
+      write('limited', 'بلغ أحد السجلات الحد الأقصى. يتضمن الملف عدد العناصر القديمة المستبعدة.')
+  }
   if (panel === 'events')
     html(
       'log',
@@ -596,11 +842,16 @@ function refresh() {
         '<p>نسبة زمن النشاط إلى زمن تشغيل الخط. يستمر احتساب زمن التشغيل أثناء العطل الموضعي.</p>',
     )
 }
-$('night').onclick = () => world.lighting($('night').classList.toggle('active'))
+$('night').onclick = () => {
+  const enabled = $('night').classList.toggle('active')
+  world.lighting(enabled)
+  log('night', { enabled })
+}
 view(0)
 refresh()
 window.onkeydown = (e) => {
-  if (e.target.matches?.('input,select') && e.code !== 'Escape') return
+  if (e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.target.matches?.('input,select,textarea') && e.code !== 'Escape') return
   keys[e.code] = 1
   if (e.code === 'Space') e.preventDefault()
   if (e.repeat) return
@@ -608,9 +859,14 @@ window.onkeydown = (e) => {
     document.body.classList.remove('clean')
     view(0)
   }
+  if (e.code === 'KeyM') markHere()
+  if (e.code === 'KeyJ') {
+    document.body.classList.remove('clean')
+    experience()
+  }
   if (e.code === 'Space') $('pause').click()
   if (e.code === 'KeyX') $('cut').click()
-  if (e.code === 'KeyH') document.body.classList.toggle('clean')
+  if (e.code === 'KeyH') log('hide-ui', { enabled: document.body.classList.toggle('clean') })
   if (/^Digit[1-5]$/.test(e.code)) view(+e.code.slice(-1) - 1)
 }
 window.onkeyup = (e) => (keys[e.code] = 0)
@@ -632,6 +888,8 @@ canvas.onpointermove = (e) => {
   pitch += dy * 0.006 * (mode === 1 || mode === 2 ? 1 : -1)
 }
 canvas.onpointerup = (e) => {
+  if (drag && drag[2] >= 5)
+    log('camera-adjust', { view: cameras[mode], yaw: round(yaw, 3), pitch: round(pitch, 3) })
   if (drag && drag[2] < 5) {
     const ray = new T.Raycaster()
     ray.setFromCamera(
@@ -650,6 +908,7 @@ canvas.onpointerup = (e) => {
       if (o?.userData.job) {
         view(3)
         track = o.userData.job
+        log('track-product', { id: track })
         break
       }
       if (o) {
@@ -700,6 +959,7 @@ function move(dt, now) {
       .normalize()
       .multiplyScalar(speed)
     const p = camera.position
+    const { x: oldX, y: oldY, z: oldZ } = p
     for (let axis of ['x', 'z']) {
       let last = p[axis],
         max = axis === 'x' ? 16.7 : 10.65
@@ -711,6 +971,7 @@ function move(dt, now) {
         p[axis] = last
     }
     if (!walk) p.y = clamp(p.y + (key('KeyE') - key('KeyQ')) * speed, 0.35, 24)
+    session.travel(Math.hypot(p.x - oldX, p.y - oldY, p.z - oldZ), p, performance.now())
     camera.rotation.set(-pitch, yaw, 0, 'YXZ')
   } else {
     camera.position.setFromSphericalCoords(radius, Math.PI / 2 - pitch, yaw).add(target)
@@ -727,6 +988,7 @@ function frame(now) {
   tick.advance(dt * scale, () => line.step())
   move(Math.min(dt, 0.08), now)
   draw(line, selected, section, mode !== 1 && mode !== 2)
+  session.frame(now, JSON.stringify(display()), pose)
   updatePins()
   frames++
   if (benchmark) {
@@ -739,6 +1001,7 @@ function frame(now) {
       document.hidden
     ) {
       benchmark = null
+      log('benchmark-cancel')
       notify('أُلغي القياس لتغيّر شروط العرض')
     } else if (now > b.start) {
       if (b.last) b.ms.push(now - b.last)
@@ -753,6 +1016,15 @@ function frame(now) {
           meanFPS: +((1000 * ms.length) / (now - b.start)).toFixed(1),
           p95ms: +ms.sort((a, b) => a - b)[Math.ceil(ms.length * 0.95) - 1].toFixed(1),
         }
+        session.add('benchmarks', {
+          ...session.at(performance.now(), line),
+          seconds: round(result.seconds),
+          frames: result.frames,
+          meanFPS: result.meanFPS,
+          p95ms: result.p95ms,
+          display: display(),
+        })
+        log('benchmark-end', { meanFPS: result.meanFPS })
         benchmark = null
         notify('انتهى قياس الأداء • ' + result.meanFPS + ' FPS')
       }
@@ -772,6 +1044,10 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange', () => {
   last = performance.now()
-  if (document.hidden) benchmark = null
+  session.visibility(!document.hidden, line)
+  if (document.hidden && benchmark) {
+    log('benchmark-cancel')
+    benchmark = null
+  }
 })
 requestAnimationFrame(frame)

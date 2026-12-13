@@ -40,3 +40,15 @@ Run `node --test test.mjs` from the project root with modern Node. For optional 
 - The first station panel could hide the manipulator. Off-axis projection now reserves panel space. Some narrow windows still require scrolling or closing a panel.
 - A synthetic key dispatched directly on the window by a capture script exposed a missing event-target guard. Added the guard and reran browser checks with actual keyboard input.
 - Station absorption and dispatch are simplified, sensors use synthetic deviations and rack capacity is not simulated. The animated port receives units following a logical hand-off. A production pause freezes operating motion but the shift clock keeps counting.
+
+# AWE-001-C02 · v0.4.0 · 2026-12-13
+
+| Scope | Status | Evidence |
+|---|---|---|
+| Original line and session logic | PASS | [21 checks](evidence/C02-node.txt), including timing separation, segmentation, retention, repeat exports, lab replay and detection of changed output |
+| Firefox 153, windowed on virtual display | PASS | [39 assertions](evidence/C02-firefox.txt) |
+| Chromium 138, headless software GL | PASS | [39 assertions](evidence/C02-chromium.txt) |
+| Actual movement, marker and route overlay | PARTIALLY VERIFIED | Inspected representative desktop views and segments without exhaustive geometry or visual regression testing |
+| Owner hardware and Edge for v0.4.0 | NOT TESTED | Earlier owner feedback concerns v0.3.0 |
+
+Both browser suites downloaded and decoded the legacy shift export and the new experience report. Tested actual fullscreen transitions, emergency/clear/resume, camera selection and movement, quality change, alternative speed, markers and editable notes, repeated exports and two shifts. Replayed the first experience download and checked the second download again separately. Performance readings in the logs are incidental software-renderer observations during functional testing, not comparative benchmarks. No owner sessions were committed.

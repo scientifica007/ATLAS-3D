@@ -29,7 +29,7 @@
       <div class="controls" dir="rtl">
         <button id="trip" class="danger" title="إيقاف طارئ"></button>
         <button id="pause" class="light" title="تعليق أو تشغيل"></button>
-        <button id="reset" data-icon="reset" title="وردية جديدة"></button>
+        <button id="reset" data-icon="reset" title="دورية جديدة"></button>
       </div>
     </header>
     <nav class="float" id="tools">
@@ -66,10 +66,18 @@
     <div id="tracking" class="float"></div>
     <div id="message" role="status" class="float"></div>
     <div class="float" id="overlays">
-      <button id="night" data-icon="moon" title="تبديل إضاءة الوردية"></button>
+      <button id="sunset" data-icon="sunset" title="إضاءة الغروب"></button>
+      <button id="night" data-icon="moon" title="تبديل إضاءة الدورية"></button>
       <button id="labels" class="active" data-icon="pin" title="معرّفات المحطات"></button>
       <button id="cut" data-icon="layers" title="كشف السقف وواجهة المكبس"></button>
       <button id="full" data-icon="full" title="ملء الشاشة"></button>
+    </div>
+    <div id="director" hidden class="float" dir="ltr">
+      <button id="prevShot" title="اللقطة السابقة" aria-label="اللقطة السابقة">‹</button>
+      <button id="holdShot"></button>
+      <button id="nextShot" title="اللقطة التالية" aria-label="اللقطة التالية">›</button>
+      <div dir="rtl"><b id="shotTitle"></b><small dir="ltr" id="shotCount"></small></div>
+      <i id="shotProgress"></i>
     </div>
     <footer id="bar" class="float"></footer>
     <div id="readout" dir="ltr"><i></i><span id="fps">WEBGL 2</span></div>

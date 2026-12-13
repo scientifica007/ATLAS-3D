@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 // Replay the production-affecting decisions in a v1 session. No rendering or network access.
 import { Line, compare } from './line.mjs'
 import { lineSummary, SCHEMA, ticks, VERSION } from './session.mjs'
@@ -5,9 +6,22 @@ import { deepStrictEqual as equal, ok } from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-export function verify(report) {
+// Exclude localized strings and UI notifications. Compare the operational state
+// at the earlier download, even when the session has continued or restarted.
+function state(line) {
+  const { log, m, ...rest } = line
+  return JSON.parse(
+    JSON.stringify({
+      ...rest,
+      m: m.map(({ code, busy, off, fault, active }) => ({ code, busy, off, fault, active })),
+    }),
+  )
+}
+export function verify(report, companion) {
+  let match = null
+  if (companion !== undefined) equal(companion.version, 1)
   equal(report.schema, SCHEMA)
-  equal(report.version, VERSION)
+  ok(['0.4.0', VERSION].includes(report.version), 'Unsupported session version')
   ok(report.retention.completeEventHistory, 'Older actions missing. Partial session only.')
   ok(!report.retention.dropped.shifts, 'Earlier shift summaries missing. Partial session only.')
   let line = new Line(),
@@ -77,6 +91,11 @@ export function verify(report) {
         equal(r.after, e.after)
         break
       }
+      case 'shift-export':
+        if (companion && ticks(companion.line) === e.tick && !match) {
+          if (isDeepStrictEqual(state(line), state(companion.line))) match = { shift, tick: e.tick }
+        }
+        break
       case 'marker': {
         const m = report.marks.find((m) => m.id === e.id)
         if (m) equal(m.production, lineSummary(line))
@@ -88,9 +107,17 @@ export function verify(report) {
   equal(shift, report.summary.shiftCount)
   advance(report.final.production.tick)
   equal(lineSummary(line), report.final.production)
-  return { status: 'PASS', actions: seq, shifts: shift, labTrials: comparisons, simulatedTicks: work }
+  if (companion) ok(match, 'No matching operational snapshot at a shift-export event')
+  return {
+    ...(match ? { matchedExport: match } : {}),
+    status: 'PASS',
+    actions: seq,
+    shifts: shift,
+    labTrials: comparisons,
+    simulatedTicks: work,
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!process.argv[2]) throw new Error('node check-session.mjs <session.json>')
-  console.log(verify(JSON.parse(readFileSync(process.argv[2], 'utf8'))))
+  if (!process.argv[2]) throw new Error('node check-session.mjs <session.json> [shift.json]')
+  console.log(verify(...process.argv.slice(2, 4).map((file) => JSON.parse(readFileSync(file, 'utf8')))))
 }

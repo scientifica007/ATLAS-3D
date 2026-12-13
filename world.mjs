@@ -1,14 +1,16 @@
+import { controlWall, circuit, die } from './art.mjs'
+import { reflectionPass, floorGloss } from './optics.mjs'
 import * as T from './vendor/three.module.min.js'
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js'
 import { pose, level, press, gate, clamp } from './line.mjs'
 const PI = Math.PI,
   V = (...a) => new T.Vector3(...a),
-  white = 0xdce6ec,
-  steel = 0x8498a6,
+  white = 0xe7eff4,
+  steel = 0xa2b2bd,
   ink = 0x182631,
   dark = 0x263846,
   blue = 0x086884,
-  orange = 0xff730b,
+  orange = 0xff6905,
   yellow = 0xffb626,
   teal = 0x10ffcf,
   black = 0x08131d
@@ -78,8 +80,8 @@ export function build(canvas) {
         color,
         new T.MeshStandardMaterial({
           color,
-          roughness: color === steel ? 0.29 : 0.43,
-          metalness: color === steel ? 0.77 : 0.32,
+          roughness: color === steel ? 0.23 : color === orange ? 0.27 : color === white ? 0.32 : 0.49,
+          metalness: color === steel ? 0.81 : color === orange ? 0.34 : 0.24,
         }),
       )
     return matCache.get(color)
@@ -193,9 +195,9 @@ export function build(canvas) {
   const shade = new T.MeshBasicMaterial({
     map: spot,
     transparent: true,
-    color: 0x081322,
+    color: 0x030a12,
     depthWrite: false,
-    opacity: 0.64,
+    opacity: 0.79,
   })
   function ao(p, x, z, w, d, y = 0.013, m = shade) {
     let o = mesh(p, new T.PlaneGeometry(w, d), m, x, y, z)
@@ -203,7 +205,7 @@ export function build(canvas) {
     return o
   }
   const floor = texture(512, 512, (c, w, h) => {
-    c.fillStyle = '#8a9aa4'
+    c.fillStyle = '#8195a0'
     c.fillRect(0, 0, w, h)
     let seed = 33
     for (let i = 0; i < 95000; i++) {
@@ -328,12 +330,22 @@ export function build(canvas) {
   box(rack, ink, 0.55, 1.86, -9.45, 6, 3.72, 3.45, 0.11)
   solids.push([0.55, -9.45, 3, 1.8])
   box(rack, blue, 0.55, 0.57, -7.69, 5.96, 1.07, 0.13)
-  box(rack, glass, 0.55, 2.03, -7.49, 5.82, 1.82, 0.08)
+  const wall = controlWall(texture)
+  box(rack, steel, 0.55, 2.03, -7.62, 5.89, 1.91, 0.26, 0.055)
+  box(rack, black, 0.55, 2.03, -7.47, 5.81, 1.83, 0.09, 0.034)
+  mesh(
+    rack,
+    new T.PlaneGeometry(5.66, 1.75),
+    new T.MeshBasicMaterial({ map: wall.map }),
+    0.55,
+    2.03,
+    -7.42,
+  )
   for (let i = -2; i <= 2; i++) {
-    box(rack, steel, 0.55 + i * 1.13, 2, -7.43, 0.065, 1.93, 0.1)
-    box(rack, 0x225476, 0.02 + i * 1.13, 2.1, -7.66, 0.85, 0.52, 0.08)
+    box(rack, dark, 0.55 + i * 1.15, 0.57, -7.58, 1.1, 0.9, 0.08, 0.04)
     for (let j = 0; j < 4; j++)
-      box(rack, aqua, 0.02 + i * 1.13, 2.23 - j * 0.09, -7.61, 0.44 + 0.19 * (j % 2), 0.023, 0.02)
+      box(rack, ink, 0.55 + i * 1.15, 0.34 + j * 0.096, -7.53, 0.74, 0.052, 0.04)
+    box(rack, aqua, 0.55 + i * 1.15, 0.87, -7.53, 0.32, 0.018, 0.04)
   }
   sign(rack, '01    /    CONTROL', 0.55, 3.29, -7.67, 4.66, 0.61)
   for (let x of [-12, 12]) {
@@ -458,9 +470,40 @@ export function build(canvas) {
     panorama = new T.MeshBasicMaterial({ map: daySky, side: T.DoubleSide, fog: false })
   const skyline = group()
   for (let s of [-1, 1]) skies[s] = mesh(skyline, new T.PlaneGeometry(46, 10), panorama, 0, 5.3, s * 14)
+  const optics = reflectionPass(renderer, scene, ground)
+  const amberSky = texture(2048, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h)
+    for (const [i, k] of ['#546588', '#ec9772', '#ffc479', '#fff7bb'].entries()) g.addColorStop(i / 3, k)
+    c.fillStyle = g
+    c.fillRect(0, 0, w, h)
+    const haze = c.createRadialGradient(714, 294, 5, 714, 294, 428)
+    haze.addColorStop(0, '#ffffdc')
+    haze.addColorStop(0.14, '#fff3bcdd')
+    haze.addColorStop(1, '#ffb77600')
+    c.fillStyle = haze
+    c.fillRect(0, 0, w, h)
+    for (let j = 0; j < 2; j++) {
+      c.beginPath()
+      c.moveTo(0, h)
+      for (let x = 0; x <= w; x += 6)
+        c.lineTo(
+          x,
+          303 +
+            84 * j +
+            40 * Math.cos(x * 0.008 + j) +
+            13 * Math.sin(x * 0.022) +
+            7 * Math.sin(x * 0.053) +
+            2 * Math.sin(x * 0.31),
+        )
+      c.lineTo(w, h)
+      c.fillStyle = j ? '#533e52' : '#945f5caa'
+      c.fill()
+    }
+  })
+  const sunset = { value: 0 }
   const nightValue = { value: 0 }
   ground.material.onBeforeCompile = (shader) => {
-    shader.uniforms.nightValue = nightValue
+    Object.assign(shader.uniforms, optics.uniforms, { nightValue, sunset })
     shader.vertexShader =
       'varying vec3 plantPos;\n' +
       shader.vertexShader.replace(
@@ -468,8 +511,9 @@ export function build(canvas) {
         '#include <begin_vertex>\n plantPos=(modelMatrix*vec4(position,1.)).xyz;',
       )
     shader.fragmentShader =
-      'varying vec3 plantPos;uniform float nightValue;\n' +
+      'varying vec3 plantPos;uniform float nightValue,sunset,reflectionStrength;uniform mat4 reflectionVP;uniform sampler2D reflectionTexture;\n' +
       shader.fragmentShader
+        .replace('#include <opaque_fragment>', floorGloss)
         .replace(
           '#include <color_fragment>',
           `
@@ -480,8 +524,8 @@ export function build(canvas) {
  float aisle=smoothstep(4.05,4.13,delta.y)*(1.-smoothstep(6.36,6.44,delta.y));
  diffuseColor.rgb*=mix(vec3(.68,.79,.86),vec3(.31,.52,.58),aisle)*(.65+.35*edge);
  vec2 local=mod(coord+vec2(3.,3.),6.)-3.;
- float pool=exp(-.25*dot(local,local));
- diffuseColor.rgb*=.83+.34*pool;
+ float pool=exp(-.26*dot(local,local));
+ diffuseColor.rgb*=.68+.51*pool;
  `,
         )
         .replace(
@@ -496,21 +540,29 @@ export function build(canvas) {
   const warm = new T.DirectionalLight(0xffb579, 0)
   warm.position.set(-4, 3, 7)
   scene.add(warm)
-  function lighting(night) {
-    warm.intensity = night ? 1.21 : 0.12
+  const rim = new T.DirectionalLight(0xacdfff, 1)
+  rim.position.set(2, 4, -8)
+  scene.add(rim)
+  function lighting(night, golden = false) {
+    sunset.value = golden ? 1 : 0
     nightValue.value = night ? 1 : 0
-    sceneLight.intensity = night ? 0.55 : 1.19
-    sceneLight.color.set(night ? 0x94ccff : 0xe7f4ff)
-    sceneLight.groundColor.set(night ? 0x284989 : 0xa29189)
-    sun.color.set(night ? 0x69bfff : 0xffefd9)
-    sun.intensity = night ? 1.12 : 2.86
-    fill.color.set(night ? 0x7cd4ff : 0xd6efff)
-    fill.intensity = night ? 0.76 : 0.92
-    scene.background.set(night ? 0x091e35 : 0xc1e3f7)
-    scene.fog.color.set(night ? 0x0d2843 : 0xcde5fa)
-    scene.fog.density = night ? 0.026 : 0.011
-    scene.environmentIntensity = night ? 0.38 : 0.65
-    panorama.map = night ? nightSky : daySky
+    warm.intensity = night ? 1.75 : golden ? 0.42 : 0.14
+    warm.color.set(night ? 0xff9663 : 0xffca93)
+    sceneLight.intensity = night ? 0.31 : golden ? 0.66 : 0.87
+    sceneLight.color.set(night ? 0x8eaaff : 0xe7f4ff)
+    sceneLight.groundColor.set(night ? 0x253777 : 0x938278)
+    sun.color.set(night ? 0x6ca6ff : golden ? 0xffaf58 : 0xffe5c0)
+    sun.position.set(-9, golden ? 10 : 16, golden ? -14 : -7)
+    sun.intensity = night ? 0.85 : golden ? 4.45 : 3.18
+    fill.color.set(night ? 0x50afff : 0xb6dcff)
+    fill.intensity = night ? 0.8 : golden ? 0.69 : 0.89
+    rim.intensity = night ? 2.25 : golden ? 1.12 : 0.65
+    rim.color.set(night ? 0x1fe5ff : golden ? 0xffb070 : 0x9beaff)
+    scene.background.set(night ? 0x081734 : golden ? 0xf7ac72 : 0xc1e3f7)
+    scene.fog.color.set(night ? 0x102645 : golden ? 0xfcb682 : 0xcde5fa)
+    scene.fog.density = night ? 0.025 : golden ? 0.018 : 0.011
+    scene.environmentIntensity = night ? 0.29 : golden ? 0.47 : 0.62
+    panorama.map = night ? nightSky : golden ? amberSky : daySky
   }
   lighting(false)
   const assemblies = focus.map((_, i) => {
@@ -584,6 +636,15 @@ export function build(canvas) {
         cyl(shoe, steel, x + s * 0.29, 2.61, 0, 0.118, 1.07)
       }
       box(shoe, orange, x, 2.12, 0, 1.34, 0.31, 1.21, 0.047)
+      box(shoe, ink, x, 2.12, 0.607, 1.25, 0.193, 0.01)
+      for (let j = -4; j <= 4; j++)
+        box(shoe, yellow, x + j * 0.134, 2.12, 0.615, 0.068, 0.17, 0.009).rotation.z = -0.44
+      for (let side of [-1, 1]) {
+        cyl(shoe, steel, x + side * 0.629, 2.122, 0.617, 0.027, 0.025, 'z', 8)
+        cyl(shoe, dark, x + side * 0.29, 2.31, 0, 0.169, 0.105)
+        for (let h = 0; h < 4; h++)
+          box(p, steel, x + side * 0.62, 1.51 + h * 0.216, -0.889, 0.22, 0.034, 0.026)
+      }
       box(shoe, steel, x, 1.915, 0, 0.93, 0.105, 0.88, 0.02)
     } else {
       const g = new T.Sprite(glow)
@@ -791,10 +852,22 @@ export function build(canvas) {
   const arms = [robot(0), robot(1)]
   assemblies.forEach(batch)
   batch(shoe)
+  const traces = new T.MeshStandardMaterial({
+    map: texture(512, 448, circuit),
+    metalness: 0.36,
+    roughness: 0.39,
+  })
+  const chip = new T.MeshStandardMaterial({ map: texture(256, 256, die), roughness: 0.46 })
+  const boardPlane = new T.PlaneGeometry(0.79, 0.682),
+    chipPlane = new T.PlaneGeometry(0.34, 0.307)
   const pool = Array.from({ length: 14 }, () => {
     const p = group()
     box(p, ink, 0, 0.052, 0, 0.893, 0.098, 0.78, 0.045)
     box(p, 0x168d7b, 0, 0.119, 0, 0.83, 0.056, 0.72, 0.018)
+    mesh(p, boardPlane, traces, 0, 0.1478, 0).rotation.x = -PI / 2
+    mesh(p, chipPlane, chip, 0, 0.17, 0).rotation.x = -PI / 2
+    for (let u of [-1, 1])
+      for (let v of [-1, 1]) cyl(p, steel, 0.365 * u, 0.15, 0.303 * v, 0.021, 0.009, 'y', 8)
     box(p, black, 0, 0.157, 0, 0.341, 0.025, 0.31)
     for (let s of [-1, 1])
       for (let i = -2; i <= 2; i++) box(p, 0xf9b735, s * 0.324, 0.157, i * 0.124, 0.112, 0.023, 0.061)
@@ -802,13 +875,18 @@ export function build(canvas) {
     const lid = group(p)
     box(lid, white, 0, 0.212, 0, 0.862, 0.141, 0.742, 0.051)
     box(lid, ink, 0, 0.283, 0, 0.584, 0.02, 0.42, 0.009)
+    for (let u of [-1, 1])
+      for (let v of [-1, 1]) cyl(lid, steel, 0.337 * u, 0.283, 0.26 * v, 0.023, 0.011, 'y', 8)
+    for (let i = -4; i <= 4; i++) box(lid, steel, i * 0.047, 0.294, 0.128, 0.021, 0.005, 0.059)
+    batch(lid)
     const status = lit(teal)
     box(lid, status, 0, 0.296, 0, 0.358, 0.008, 0.072)
     return { p, lid, status }
   })
   const ring = mesh(scene, new T.RingGeometry(0.72, 0.75, 56), aqua, 0, 0.023, 0)
   ring.rotation.x = -PI / 2
-  function draw(l, selected, section, orbit) {
+  function draw(l, selected, section, orbit, reflect = false) {
+    wall.refresh(l)
     const eye = camera.position
     for (let s of [-1, 1]) {
       sides[s].visible = !orbit || s * eye.z < 9.3 || eye.y > 12
@@ -859,6 +937,7 @@ export function build(canvas) {
       lid.visible = j.stage > 2 || (j.stage === 2 && j.t > 0.5)
       status.color.set(j.pass === undefined ? 0x2999ff : j.pass ? teal : 0xff3020)
     })
+    optics.render(camera, reflect)
     renderer.render(scene, camera)
   }
   return {

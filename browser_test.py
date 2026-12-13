@@ -55,7 +55,10 @@ with sync_playwright() as pw:
         page.wait_for_function("!document.fullscreenElement")
         page.wait_for_timeout(500)
     print("fullscreen supported", fullscreen, flush=True)
+    click("#sunset")
+    check("active" in page.locator("#sunset").get_attribute("class"), "sunset")
     click("#night")
+    check(not page.locator("#sunset.active").count(), "mutually exclusive lighting")
     snap("night")
     click("#night")
     page.keyboard.press("x")
@@ -85,6 +88,10 @@ with sync_playwright() as pw:
     page.locator("#trialSpeed").evaluate(
         'e=>{e.value=1.4;e.dispatchEvent(new Event("input"))}'
     )
+    page.locator("#trialLimit").evaluate(
+        'e=>{e.value=0.21;e.dispatchEvent(new Event("input"))}'
+    )
+    check("0.21" in text("#limitNote"), "threshold ceiling")
     snap("lab")
     click("[data-panel=machines]")
     click("#unit3")
@@ -102,7 +109,15 @@ with sync_playwright() as pw:
     page.keyboard.press("Escape")
     click("[data-panel=settings]")
     page.select_option("#quality", index=2)
-    page.wait_for_timeout(450)
+    page.select_option("#lightMode", index=1)
+    page.wait_for_timeout(700)
+    check(
+        page.locator("#gloss").is_checked() and page.locator("#sunset.active").count(),
+        "high reflections and lighting",
+    )
+    click("#gloss")
+    check(not page.locator("#gloss").is_checked(), "reflections disabled")
+    page.select_option("#lightMode", index=0)
     page.select_option("#quality", index=0)
     page.select_option("#scale", index=3)
     page.locator("#speed").evaluate(
@@ -126,8 +141,25 @@ with sync_playwright() as pw:
     check("AX-" in text("#tracking"), "tracking")
     snap("track")
     page.keyboard.press("5")
+    page.keyboard.press("p")
+    check(
+        page.locator("#director").is_visible()
+        and "متابعة" in page.locator("#holdShot").get_attribute("title"),
+        "hold shot",
+    )
+    click("#prevShot")
+    check(text("#shotCount") == "09 / 09", "previous wraps")
+    page.keyboard.press("]")
+    check(text("#shotCount") == "01 / 09", "next wraps")
+    for n in range(2, 10):
+        click("#nextShot")
+        page.wait_for_timeout(160)
+        assert text("#shotCount") == f"{n:02} / 09"
+    check("مدار" in text("#shotTitle"), "all nine shots")
+    click("#holdShot")
     snap("cine")
     page.keyboard.press("Escape")
+    check(not page.locator("#director").is_visible(), "return to manual camera")
     click("#reset")
     click("#confirm")
     check(text("#good") == "0" and text("#bad") == "0", "reset")
@@ -136,7 +168,8 @@ with sync_playwright() as pw:
     click("[data-panel=events]")
     with page.expect_download() as file:
         click("#export")
-    report = json.load(open(file.value.path()))
+    file.value.save_as(where / "shift.json")
+    report = json.loads((where / "shift.json").read_text())
     data = report["line"]
     check(report["benchmark"]["meanFPS"] > 0, "benchmark export")
     check(
@@ -162,7 +195,7 @@ with sync_playwright() as pw:
         with page.expect_download() as d:
             click("#saveSession")
         check(
-            d.value.suggested_filename.startswith("ATLAS-Experience-v0.4.0-"),
+            d.value.suggested_filename.startswith("ATLAS-Experience-v0.5.0-"),
             "filename",
         )
         d.value.save_as(where / "session.json")
@@ -248,9 +281,22 @@ with sync_playwright() as pw:
     import subprocess
 
     subprocess.run(
-        ["node", "check-session.mjs", str(where / "session.json")], check=True
+        [
+            "node",
+            "check-session.mjs",
+            str(where / "session.json"),
+            str(where / "shift.json"),
+        ],
+        check=True,
     )
-    check(True, "replay & final counts")
+    check(True, "replay & matched earlier shift export")
+    check(
+        "reflections" in actions
+        and "cinematic-hold" in actions
+        and sum(k == "cinematic-shot" for k in actions) >= 9
+        and any(e.get("preset") == "sunset" for e in events),
+        "new controls in session",
+    )
     click("#close")
     page.keyboard.press("j")
     second = save()

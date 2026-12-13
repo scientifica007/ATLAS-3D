@@ -1,3 +1,4 @@
+import { shots, tourPose } from './tour.mjs'
 import { Session, cameras, presets, round, lineSummary } from './session.mjs'
 import * as T from './vendor/three.module.min.js'
 import { Line, Ticker, clamp, compare } from './line.mjs'
@@ -23,9 +24,13 @@ let line = new Line(),
   radius = 14,
   drag,
   keys = {},
-  start = 0
+  shot = 0,
+  shotTime = 0,
+  frozen = false
 let benchmark = null,
   result = null
+let lightMode = 'day',
+  gloss = true
 let panel = '',
   section = false,
   showPins = true,
@@ -83,7 +88,9 @@ const log = (type, data) => session.log(type, line, data)
 const display = () => ({
   view: cameras[mode],
   quality: presets[quality],
-  night: $('night').classList.contains('active'),
+  night: lightMode === 'night',
+  lighting: lightMode,
+  reflections: quality === 2 && gloss,
   cutaway: section,
   fullscreen: !!document.fullscreenElement,
   width: canvas.width,
@@ -96,6 +103,7 @@ const pose = () => ({
   yaw: round(yaw, 3),
   pitch: round(pitch, 3),
   radius: mode === 1 || mode === 2 ? null : round(radius),
+  ...(mode === 4 ? { shot: shot + 1, shotTime: round(shotTime), frozen, fov: camera.fov } : {}),
   trackedId: mode === 3 ? (track ?? null) : null,
 })
 function markHere() {
@@ -289,12 +297,45 @@ function closePanel() {
   $('panel').replaceChildren()
   document.querySelectorAll('#tools button').forEach((b) => b.classList.remove('active'))
 }
+function setFov(angle) {
+  if (camera.fov !== angle) {
+    camera.fov = angle
+    camera.updateProjectionMatrix()
+  }
+}
+function selectShot(i) {
+  shot = (i + shots.length) % shots.length
+  shotTime = 0
+  write('shotTitle', shots[shot][0])
+  write('shotCount', String(shot + 1).padStart(2, '0') + ' / ' + String(shots.length).padStart(2, '0'))
+  log('cinematic-shot', { shot: shot + 1, frozen })
+}
+function syncCameraButton() {
+  const btn = $('holdShot')
+  btn.innerHTML = icon(frozen ? 'play' : 'pause')
+  btn.title = frozen ? 'متابعة حركة الكاميرا' : 'تثبيت الكاميرا'
+  btn.setAttribute('aria-label', btn.title)
+  btn.classList.toggle('active', frozen)
+}
+$('holdShot').onclick = () => {
+  frozen = !frozen
+  syncCameraButton()
+  log('cinematic-hold', { frozen, shot: shot + 1 })
+}
+$('nextShot').onclick = () => selectShot(shot + 1)
+$('prevShot').onclick = () => selectShot(shot - 1)
 function view(i) {
   clearTimeout(notice)
   write('message', '')
   session.changeView(cameras[i], line)
   mode = i
-  start = performance.now()
+  $('director').hidden = i !== 4
+  setFov(48)
+  if (i === 4) {
+    frozen = false
+    selectShot(0)
+    syncCameraButton()
+  }
   closePanel()
   target.set(-0.5, 1.24, 0.32)
   yaw = -0.65
@@ -501,7 +542,10 @@ function open(name) {
           '<svg aria-label="تراكم الوحدات المقبولة كل عشر ثوان" viewBox="0 0 280 72"><path d="M2 5V67H278" stroke="#526472" fill="none"/>' +
           curve(a.series, '#ffb75e') +
           curve(b.series, '#61eed7') +
-          '</svg><small>المخزّن التراكمي بفاصل 10 ثوانٍ. قد يتطابق المنحنيان.</small>',
+          '</svg><small>المخزّن التراكمي بفاصل 10 ثوانٍ. قد يتطابق المنحنيان.</small>' +
+          (p.limit >= 0.21
+            ? '<p id="limitNote">عند 0.21 مم يقبل الفحص كل الانحرافات التي تولّدها المحاكاة. ارتفاع القبول هنا لا يثبت تحسّن دقّة التصنيع.</p>'
+            : ''),
       )
     }
     for (let id of ['trialSpeed', 'trialLimit', 'repair']) $(id).oninput = simulate
@@ -515,7 +559,7 @@ function open(name) {
     openPanel(
       name,
       'سجل الأحداث',
-      '<button id="toSession" class="saveSession">تصدير تجربتي JSON</button><div class="pair"><button id="export">تصدير بيانات الوردية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>',
+      '<button id="toSession" class="saveSession">تصدير تجربتي JSON</button><div class="pair"><button id="export">تصدير بيانات الدورية</button></div><p>آخر 100 حدث بالتوقيت الافتراضي</p><div id="log"></div>',
     )
     $('toSession').onclick = experience
     $('export').onclick = () => {
@@ -548,6 +592,15 @@ function open(name) {
         '<select id="quality">' + options(['اقتصادية', 'متوازنة', 'عالية'], quality) + '</select>',
       ) +
         row(
+          'إضاءة القاعة',
+          '<select id="lightMode">' +
+            options(['نهار', 'غروب', 'ليل'], ['day', 'sunset', 'night'].indexOf(lightMode)) +
+            '</select>',
+        ) +
+        '<label class="row">انعكاسات الأرضية بالدقة العالية<input type="checkbox" id="gloss" ' +
+        (gloss ? 'checked' : '') +
+        '></label>' +
+        row(
           'سرعة الزمن',
           '<select dir="ltr" id="scale">' +
             options(['× 0.5', '× 1', '× 2', '× 4'], [0.5, 1, 2, 4].indexOf(scale)) +
@@ -557,10 +610,16 @@ function open(name) {
         range('limit', 'حدّ الانحراف المقبول', line.limit, 0.04, 0.21, 0.01) +
         '<p>تُطبَّق عتبة المطابقة عند اكتمال فحص كل وحدة. وضع العرض الاقتصادي يخفّض الدقة ويلغي ظلال الشمس.</p><div class="pair"><button id="bench">قياس الأداء لمدة 10 ثوانٍ</button></div><div id="result"></div>',
     )
+    $('lightMode').onchange = (e) => setLight(['day', 'sunset', 'night'][e.target.selectedIndex])
+    $('gloss').onchange = (e) => {
+      gloss = e.target.checked
+      log('reflections', { enabled: gloss })
+    }
     $('bench').onclick = () => {
       log('benchmark-start', { display: display() })
       benchmark = {
         start: performance.now(),
+        optics: lightMode + gloss,
         frames: 0,
         ms: [],
         quality,
@@ -592,6 +651,8 @@ function open(name) {
           ['تجربتي وتصدير JSON', 'J'],
           ['تسجيل علامة', 'M'],
           ['الكاميرات', '1 – 5'],
+          ['تثبيت الكاميرا السينمائية', 'P'],
+          ['تغيير اللقطة السينمائية', '[  ]'],
           ['الحركة', 'W A S D'],
           ['تسريع الحركة', 'Shift'],
           ['ارتفاع / انخفاض', 'E / Q'],
@@ -608,8 +669,8 @@ function open(name) {
   if (name === 'reset') {
     openPanel(
       name,
-      'وردية جديدة',
-      '<p>سيبدأ الخط فارغًا وتُصفّر العدادات والأعطال والإعدادات التشغيلية. يمكنك تصدير البيانات من سجل الأحداث قبل البدء.</p><div class="pair"><button id="confirm" class="positive">بدء وردية</button><button id="cancel">إلغاء</button></div>',
+      'دورية جديدة',
+      '<p>سيبدأ الخط فارغًا وتُصفّر العدادات والأعطال والإعدادات التشغيلية. يمكنك تصدير البيانات من سجل الأحداث قبل البدء.</p><div class="pair"><button id="confirm" class="positive">بدء دورية</button><button id="cancel">إلغاء</button></div>',
     )
     $('confirm').onclick = () => {
       const previous = line
@@ -785,7 +846,7 @@ function refresh() {
           ? row('متوسط آخر اختبار', num(result.meanFPS + ' FPS')) +
             row('زمن الإطار عند المئين 95', num(result.p95ms + ' ms')) +
             row('أبعاد الرسم', num(result.width + ' × ' + result.height)) +
-            '<small>تُضمَّن النتيجة في ملف تصدير الوردية.</small>'
+            '<small>تُضمَّن النتيجة في ملف تصدير الدورية.</small>'
           : '',
     )
   }
@@ -799,7 +860,7 @@ function refresh() {
         num(s.actions) +
         '<small>أحداث</small></div><div>' +
         num(s.shiftCount) +
-        '<small>ورديات</small></div>',
+        '<small>دوريات</small></div>',
     )
     if (Object.values(session.dropped).some(Boolean))
       write('limited', 'بلغ أحد السجلات الحد الأقصى. يتضمن الملف عدد العناصر القديمة المستبعدة.')
@@ -842,11 +903,20 @@ function refresh() {
         '<p>نسبة زمن النشاط إلى زمن تشغيل الخط. يستمر احتساب زمن التشغيل أثناء العطل الموضعي.</p>',
     )
 }
-$('night').onclick = () => {
-  const enabled = $('night').classList.toggle('active')
-  world.lighting(enabled)
-  log('night', { enabled })
+function setLight(next) {
+  const previous = lightMode
+  lightMode = next
+  const night = next === 'night',
+    sunset = next === 'sunset'
+  $('night').classList.toggle('active', night)
+  $('sunset').classList.toggle('active', sunset)
+  if ($('lightMode')) $('lightMode').selectedIndex = ['day', 'sunset', 'night'].indexOf(next)
+  world.lighting(night, sunset)
+  if (night || previous === 'night') log('night', { enabled: night })
+  log('lighting', { preset: next })
 }
+$('night').onclick = () => setLight(lightMode === 'night' ? 'day' : 'night')
+$('sunset').onclick = () => setLight(lightMode === 'sunset' ? 'day' : 'sunset')
 view(0)
 refresh()
 window.onkeydown = (e) => {
@@ -858,6 +928,11 @@ window.onkeydown = (e) => {
   if (e.code === 'Escape') {
     document.body.classList.remove('clean')
     view(0)
+  }
+  if (mode === 4) {
+    if (e.code === 'BracketRight') $('nextShot').click()
+    if (e.code === 'BracketLeft') $('prevShot').click()
+    if (e.code === 'KeyP') $('holdShot').click()
   }
   if (e.code === 'KeyM') markHere()
   if (e.code === 'KeyJ') {
@@ -920,7 +995,7 @@ canvas.onpointerup = (e) => {
   drag = null
 }
 canvas.onwheel = (e) => (radius = clamp(radius * Math.exp(e.deltaY * 0.001), 2, 26))
-function move(dt, now) {
+function move(dt) {
   const key = (c) => keys[c] || 0
   const walk = mode === 1,
     free = walk || mode === 2
@@ -931,11 +1006,19 @@ function move(dt, now) {
     1.49,
   )
   if (mode === 4) {
-    let t = (now - start) / 1000
-    yaw = -0.81 * Math.cos(0.19 * t)
-    radius = 11.2 + Math.cos(t * 0.31) * 2.6
-    pitch = 0.324 + 0.149 * Math.sin(0.33 * t)
-    target.x = -3.65 * Math.cos(0.19 * t)
+    if (!frozen) shotTime += dt
+    if (shotTime >= shots[shot][1]) selectShot(shot + 1)
+    const frame = tourPose(shot, shotTime)
+    $('shotProgress').style.transform = 'scaleX(' + frame.u + ')'
+    camera.position.set(...frame.eye)
+    target.set(...frame.target)
+    setFov(frame.fov)
+    camera.lookAt(target)
+    const delta = forward.subVectors(camera.position, target)
+    radius = delta.length()
+    yaw = Math.atan2(delta.x, delta.z)
+    pitch = Math.asin(delta.y / radius)
+    return
   }
   if (mode === 3) {
     let j = line.jobs.find((j) => j.id === track)
@@ -986,8 +1069,8 @@ function frame(now) {
   let dt = clamp((now - last) / 1000, 0, 1)
   last = now
   tick.advance(dt * scale, () => line.step())
-  move(Math.min(dt, 0.08), now)
-  draw(line, selected, section, mode !== 1 && mode !== 2)
+  move(mode === 4 ? dt : Math.min(dt, 0.08))
+  draw(line, selected, section, mode !== 1 && mode !== 2, quality === 2 && gloss)
   session.frame(now, JSON.stringify(display()), pose)
   updatePins()
   frames++
@@ -997,6 +1080,7 @@ function frame(now) {
       canvas.width !== b.width ||
       canvas.height !== b.height ||
       quality !== b.quality ||
+      lightMode + gloss !== b.optics ||
       b.mode !== modes[mode] ||
       document.hidden
     ) {

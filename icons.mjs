@@ -1,4 +1,5 @@
 const shapes = {
+  sunset: 'M2 17h20M5 21h14M6 14a6 6 0 0 1 12 0M12 2v3M4 6l2 2M20 6l-2 2M2 13h1m18 0h1',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   lab: 'M8 3h8M10 3v6l-7 11h18L14 9V3M7 14h10',
   moon: 'M21 13a9 9 0 1 1-10-10A8 8 0 0 0 21 13Z',

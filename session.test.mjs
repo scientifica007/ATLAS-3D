@@ -128,3 +128,29 @@ test('a truncated shift archive is not treated as verifiable', () => {
   assert.equal(r.retention.dropped.shifts, 1)
   assert.throws(() => verify(r), /Partial session/)
 })
+test('earlier companion export verified against its exact tick, including prior version', () => {
+  const l = new Line(),
+    s = new Session(l, 0)
+  s.log('shift-export', l, {}, 100)
+  const companion = JSON.parse(JSON.stringify({ version: 1, line: l }))
+  simulate(l, 500)
+  const report = s.report(l, null, display, pose(), 200)
+  report.version = '0.4.0'
+  assert.deepEqual(verify(report, companion).matchedExport, { shift: 1, tick: 4740 })
+  companion.line.jobs[0].id++
+  assert.throws(() => verify(report, companion))
+})
+test('lighting and reflection performance are measured separately', () => {
+  const line = new Line(),
+    s = new Session(line, 0)
+  let time = 0
+  for (const [lighting, reflections] of [
+    ['day', false],
+    ['sunset', false],
+    ['sunset', true],
+  ]) {
+    const state = JSON.stringify({ ...display, quality: 'high', lighting, reflections })
+    for (let i = 0; i < 4; i++) s.frame((time += 20), state, pose)
+  }
+  assert.equal(s.report(line, null, display, pose(), time).performance.groups.length, 3)
+})

@@ -1,0 +1,63 @@
+Browser: chromium
+138.0.7204.0
+boot PASS
+fullscreen supported True
+sunset PASS
+mutually exclusive lighting PASS
+cutaway PASS
+measured متوسط آخر اختبار1.2 FPSزمن الإطار عند المئين 951799.9 msأبعاد الرسم1120 × 680تُضمَّن النتيجة في ملف تصدير الدورية.
+pause PASS
+emergency PASS
+latched PASS
+station fault PASS
+lab PASS
+threshold ceiling PASS
+repair PASS
+isolation PASS
+canvas pick PASS
+high reflections and lighting PASS
+reflections disabled PASS
+speed PASS
+tracking PASS
+hold shot PASS
+previous wraps PASS
+next wraps PASS
+all nine shots PASS
+return to manual camera PASS
+reset PASS
+space PASS
+benchmark export PASS
+export & conservation PASS
+journal via events PASS
+notes ignore hotkeys PASS
+note retention PASS
+map segments PASS
+filename PASS
+schema PASS
+emergency timeline PASS
+feedback & marker PASS
+camera distances PASS
+route coordinates PASS
+fullscreen changes PASS
+view durations PASS
+previous shift PASS
+metrics PASS
+alternative speed & forecast PASS
+high quality PASS
+controls PASS
+metadata minimization PASS
+{
+  matchedExport: { shift: 2, tick: 0 },
+  status: 'PASS',
+  actions: 83,
+  shifts: 2,
+  labTrials: 3,
+  simulatedTicks: 5085
+}
+replay & matched earlier shift export PASS
+new controls in session PASS
+filename PASS
+repeat export PASS
+local-only PASS
+[]
+browser errors PASS

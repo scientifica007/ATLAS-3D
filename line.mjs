@@ -79,7 +79,7 @@ export class Line {
     this.robot = [0, 0]
     this.reject = false
     if (warm) for (let i = 0; i < 60 * 79; i++) this.step()
-    this.event(warm ? 'استلام الوردية الجارية' : 'بدء وردية جديدة')
+    this.event(warm ? 'استلام الدورية الجارية' : 'بدء دورية جديدة')
   }
   event(msg, type = 'info') {
     this.log.unshift({ time: this.clock, msg, type })

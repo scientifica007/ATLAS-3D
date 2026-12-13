@@ -710,3 +710,66 @@ textarea:focus {
   margin: 4px 0;
   font-size: 13px;
 }
+#gloss {
+  accent-color: var(--cyan);
+  width: 17px;
+  height: 17px;
+}
+#sunset.active {
+  color: #ffbe82 !important;
+  background: #ff953519 !important;
+}
+@media (min-width: 941px) and (max-width: 1030px) {
+  #overlays {
+    gap: 0;
+    left: 10px;
+  }
+  #overlays button {
+    width: 33px;
+  }
+}
+#director {
+  left: 20px;
+  bottom: 94px;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 7px 10px;
+  overflow: hidden;
+}
+#director button {
+  width: 34px;
+  height: 34px;
+  line-height: 1;
+  font: 24px sans-serif;
+}
+#director div {
+  width: 133px;
+  padding: 0 5px;
+  font-size: 14px;
+}
+#director small {
+  display: block;
+  color: #73ecdb;
+  font: 11px monospace;
+  letter-spacing: 1px;
+  margin-top: 1px;
+}
+#director i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: #4cefd6;
+  height: 2px;
+  transform-origin: left;
+}
+#limitNote {
+  color: #ffcb85;
+}
+@media (max-width: 650px) {
+  #director {
+    left: 8px;
+    bottom: 125px;
+  }
+}

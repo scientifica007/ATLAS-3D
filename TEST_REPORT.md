@@ -52,3 +52,19 @@ Run `node --test test.mjs` from the project root with modern Node. For optional 
 | Owner hardware and Edge for v0.4.0 | NOT TESTED | Earlier owner feedback concerns v0.3.0 |
 
 Both browser suites downloaded and decoded the legacy shift export and the new experience report. Tested actual fullscreen transitions, emergency/clear/resume, camera selection and movement, quality change, alternative speed, markers and editable notes, repeated exports and two shifts. Replayed the first experience download and checked the second download again separately. Performance readings in the logs are incidental software-renderer observations during functional testing, not comparative benchmarks. No owner sessions were committed.
+
+# AWE-001-C03 · v0.5.0 · 2026-12-13
+
+| Scope | Result | Evidence |
+|---|---|---|
+| Simulation, session and tour | PASS | [24 tests](evidence/C03-node.txt), including former-version replay, changed carrier detection, lighting groups and sampled camera paths |
+| Firefox 153, software GL on Xvfb | PASS | [50 assertions](evidence/C03-firefox.txt) |
+| Chromium 138, headless SwiftShader | PASS | [50 assertions](evidence/C03-chromium.txt) |
+| Visual checks | PARTIAL | Reviewed actual frames from all nine shots and all lighting states. Adjusted arm and wall framing. No exhaustive visual or collision check |
+| Hardware and browser coverage | OPEN | No native GPU, owner-device or Edge runs for C03 |
+
+The suite exercises full screen, selection, emergency latch, faults, alternate settings, threshold ceiling notice, all nine shot selections and wrapping, hold and exit, lighting, reflection controls, bookmarks and local downloads. Both browser reports replayed successfully against their earlier shift exports, including second downloads checked separately. Only synthetic test sessions were used in public evidence.
+
+The first attempt to start the Firefox suite could not connect to its virtual display. Retrying with another authenticated display succeeded. An initial WebGL mipmap lazy-initialization warning appeared on Firefox during high-quality previews. No uncaught page exception was detected. Tests used software graphics under changing concurrent load. The timing samples in the logs are unsuitable for target-device comparisons. The preview used 486 frames captured from the live WebGL canvas with controlled callback timestamps and manual cuts every three seconds. Its encoded 18 fps cadence is independent of interactive performance.
+
+Run `node --test test.mjs *.test.mjs` for all non-browser checks. Use the original browser procedure above with the current browser_test.py.

@@ -1,2 +1,2 @@
-# AWE-001-C01 / 0.1.0
-First runnable checkpoint on astra/development. Run bash start.sh (Python 3 / WebGL2). Orbit by dragging, select equipment to fail and repair it. Feed, press, inspect and sort virtual modules. Walk with WASD, fly with E/Q. Next: validate flow, refine lighting and controls, document tests. No main merge. Resume from development tip.
+# AWE-001-C01 / 0.2.0
+Run bash start.sh with Python 3; open local address with WebGL2. Stable prior v0.1.0 3197603aaca2086562dab013c2e99d51e20fd4da. Current checkpoint adds Arabic HUD and five station panels, equipment faults, isolation, emergency latch, shift export, production KPIs, quality settings, section view and keyboard shortcuts. Node --test test.mjs: 11 passed. Chromium software rendering exercised. Next: industrial detailing, lighting, visual recheck, packaging. No merge to main.

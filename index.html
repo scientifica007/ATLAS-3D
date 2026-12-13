@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATLAS 3D • مصنع الوحدات الإلكترونية</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Plex;src:url(vendor/plex.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#101a22;color:white;font:15px Plex,Arial;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none}
+header,footer,#panel{position:fixed;background:#111f2ef2;padding:12px;display:flex;align-items:center;gap:12px;border-radius:12px}
+header{top:12px;right:12px;left:12px}footer{bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap}
+button{font:inherit;border:none;border-radius:7px;color:white;background:#304656;cursor:pointer;padding:7px 13px}
+button:hover,button.active{background:#18ceb8;color:#102230}
+#panel{right:14px;top:92px;display:block;width:270px}#panel:empty{display:none}
+</style>
+<canvas></canvas>
+<header><strong dir="ltr">ATLAS 3D</strong><span id="data" style="flex:1">تهيئة المصنع…</span><button id="pause">تعليق</button><button id="reset">إعادة</button></header>
+<div id="panel"></div>
+<footer id="bar"></footer>
+<script type="module" src="app.mjs"></script>
+</html>

@@ -1,3 +1,4 @@
+import { packing } from './site.mjs'
 import { isDeepStrictEqual } from 'node:util'
 // Replay the production-affecting decisions in a v1 session. No rendering or network access.
 import { Line, compare } from './line.mjs'
@@ -21,7 +22,7 @@ export function verify(report, companion) {
   let match = null
   if (companion !== undefined) equal(companion.version, 1)
   equal(report.schema, SCHEMA)
-  ok(['0.4.0', VERSION].includes(report.version), 'Unsupported session version')
+  ok(['0.4.0', '0.5.0', VERSION].includes(report.version), 'Unsupported session version')
   ok(report.retention.completeEventHistory, 'Older actions missing. Partial session only.')
   ok(!report.retention.dropped.shifts, 'Earlier shift summaries missing. Partial session only.')
   let line = new Line(),
@@ -107,6 +108,7 @@ export function verify(report, companion) {
   equal(shift, report.summary.shiftCount)
   advance(report.final.production.tick)
   equal(lineSummary(line), report.final.production)
+  if (report.version === VERSION) equal(packing(line), report.final.packing)
   if (companion) ok(match, 'No matching operational snapshot at a shift-export event')
   return {
     ...(match ? { matchedExport: match } : {}),

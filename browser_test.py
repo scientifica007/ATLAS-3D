@@ -47,6 +47,33 @@ with sync_playwright() as pw:
 
     check(int(text("#good")) > 0, "boot")
     snap("overview")
+    page.keyboard.press("g")
+    check(page.locator(".way").count() == 5, "five campus stops")
+    click('[data-stop="7"]')
+    page.wait_for_function(
+        "document.querySelector('#campusTitle').textContent.includes('ساحة')"
+    )
+    snap("yard")
+    click("#night")
+    snap("crescent")
+    click("#night")
+    page.keyboard.press("8")
+    page.wait_for_function(
+        "document.querySelector('#campusTitle').textContent.includes('التعبئة')"
+    )
+    snap("warehouse")
+    click("#campus")
+    page.wait_for_function(
+        "document.querySelector('#packStats').innerText.includes('طرود')"
+    )
+    check("قطع" in text("#packStats"), "packing counts")
+    click('[data-stop="9"]')
+    snap("back")
+    page.keyboard.press("0")
+    snap("aerial")
+    page.keyboard.press("6")
+    snap("gateway")
+    page.keyboard.press("Escape")
     page.locator("#full").click()
     page.wait_for_timeout(900)
     fullscreen = page.evaluate("!!document.fullscreenElement")
@@ -195,13 +222,23 @@ with sync_playwright() as pw:
         with page.expect_download() as d:
             click("#saveSession")
         check(
-            d.value.suggested_filename.startswith("ATLAS-Experience-v0.5.0-"),
+            d.value.suggested_filename.startswith("ATLAS-Experience-v0.6.0-"),
             "filename",
         )
         d.value.save_as(where / "session.json")
         return json.loads((where / "session.json").read_text())
 
     session = save()
+    check(
+        [e["id"] for e in session["events"] if e["type"] == "site-stop"]
+        == [7, 8, 9, 0, 6],
+        "campus stop trace",
+    )
+    check(session["final"]["packing"]["count"] == 0, "warehouse reset")
+    check(
+        session["summary"]["distanceM"]["walk"] < 20,
+        "fast travel excluded from walking distance",
+    )
     check(session["schema"] == "atlas3d.experience/1", "schema")
     events = session["events"]
     actions = [e["type"] for e in events]

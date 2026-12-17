@@ -1,6 +1,7 @@
+import { packing } from './site.mjs'
 // One in-memory session per page. Timestamps are relative to page use, not calendar time.
 import { DT } from './line.mjs'
-export const VERSION = '0.5.0'
+export const VERSION = '0.6.0'
 export const SCHEMA = 'atlas3d.experience/1'
 export const cameras = ['orbit', 'walk', 'flight', 'track', 'cinematic']
 export const presets = ['economy', 'balanced', 'high']
@@ -155,13 +156,16 @@ export class Session {
         '-' +
         state.lighting +
         '-' +
-        state.reflections
+        state.reflections +
+        '-' +
+        state.area
       const g = this.groups.get(group) ?? {
         view: state.view,
         quality: state.quality,
         night: state.night,
         lighting: state.lighting,
         reflections: state.reflections,
+        area: state.area,
         intervals: 0,
         ms: 0,
         over100ms: 0,
@@ -216,7 +220,7 @@ export class Session {
       schema: SCHEMA,
       app: 'ATLAS-3D',
       version: VERSION,
-      cycle: 'AWE-001-C03',
+      cycle: 'AWE-001-C04',
       browser,
       timebase: {
         ticksPerSimulatedSecond: 60,
@@ -231,6 +235,7 @@ export class Session {
         display,
         pose,
         production: lineSummary(line),
+        packing: packing(line),
         stations: line.m.map((u, i) => ({ code: u.code, status: line.status(i), busyS: round(u.busy) })),
         jobs: line.jobs.map((j) => ({ id: j.id, stage: j.stage, x: round(j.x), pass: j.pass })),
         recentProductionEvents: line.log.slice(0, 30),

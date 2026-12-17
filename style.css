@@ -773,3 +773,61 @@ textarea:focus {
     bottom: 125px;
   }
 }
+#campus {
+  left: 20px;
+  top: 94px;
+  padding: 9px 13px;
+  color: #ddf8ff;
+  gap: 10px;
+  background: #0a1d2bea;
+}
+#campus svg,
+#campus kbd {
+  color: #68f2d8;
+}
+#campus:hover,
+#campus.active {
+  background: #124657;
+}
+#statusNote {
+  top: 152px;
+}
+.siteDiagram {
+  display: flex;
+  align-items: center;
+  padding: 10px 0 17px;
+}
+.siteDiagram b {
+  font: 700 21px monospace;
+  text-align: center;
+  border: 1px solid currentColor;
+  background: #56ecd615;
+  color: #61eed7;
+  width: 35%;
+  padding: 12px;
+  border-radius: 6px;
+}
+.siteDiagram i {
+  flex: 1;
+  border-top: 2px dashed #c4d3dc;
+}
+.siteDiagram b:last-child {
+  background: #ffac5015;
+  color: #ffb459;
+}
+.way {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  background: #244253;
+}
+@media (max-width: 740px) {
+  #campus {
+    top: 108px;
+    left: 9px;
+    font-size: 12px;
+  }
+  #campus kbd {
+    display: none;
+  }
+}

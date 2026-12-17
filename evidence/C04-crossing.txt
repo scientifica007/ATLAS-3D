@@ -1,0 +1,8 @@
+{
+  status: 'PASS',
+  actions: 14,
+  shifts: 1,
+  labTrials: 0,
+  simulatedTicks: 945
+}
+PASS / two connected walks, four crossings, two markers, 91.2 m + 0.21 m between frames, JSON replay

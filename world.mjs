@@ -1,3 +1,6 @@
+import { atmosphere } from './atmosphere.mjs'
+import { district } from './district.mjs'
+import { warehouse } from './packing.mjs'
 import { controlWall, circuit, die } from './art.mjs'
 import { reflectionPass, floorGloss } from './optics.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -24,7 +27,7 @@ export const focus = [
 export function build(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(48, 1, 0.045, 125)
+    camera = new T.PerspectiveCamera(48, 1, 0.059, 510)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   scene.background = new T.Color(0xc1e3f7)
@@ -238,8 +241,7 @@ export function build(canvas) {
     rack = group(),
     buffer = group(),
     sides = {},
-    ends = {},
-    skies = {}
+    ends = {}
   for (let s of [-1, 1]) {
     sides[s] = group()
     ends[s] = group()
@@ -262,26 +264,50 @@ export function build(canvas) {
     for (let i = 0; i < 3; i++)
       cyl(sides[s], [orange, steel, blue][i], 0, 2.23 + i * 0.245, z - s * 0.7, 0.087, 36, 'x')
     let x = s * 17.9
-    box(ends[s], white, x, 4, 0, 0.2, 8, 24)
-    for (let k = -11; k <= 11; k++) box(ends[s], steel, x - s * 0.13, 4, k, 0.1, 8, 0.035)
-    box(ends[s], ink, x - s * 0.15, 1, 0, 0.2, 2, 24)
-    for (let k = -1; k <= 1; k++) {
-      box(ends[s], dark, x - s * 0.32, 2.45, k * 7, 0.25, 4.9, 5.4)
-      for (let i = 0; i < 22; i++)
-        box(ends[s], steel, x - s * 0.48, 0.12 + i * 0.2, k * 7, 0.1, 0.187, 5)
-      sign(
-        ends[s],
-        'DOCK  0' + (k + 2),
-        x - s * 0.5,
-        5.51,
-        k * 7,
-        3.2,
-        0.74,
-        '#153544',
-        '#ffffff',
-        (-s * PI) / 2,
-      )
+    if (s === 1) {
+      box(ends[s], white, x, 4.32, -4, 0.2, 8.64, 16)
+      box(ends[s], white, x, 4.32, 10, 0.2, 8.64, 4)
+      box(ends[s], white, x, 6.77, 6, 0.2, 3.74, 4)
+      for (let k of [-7.25, -2.19]) {
+        sign(
+          ends[s],
+          k < -5 ? 'DOCK  01' : 'DOCK  02',
+          x - 0.49,
+          5.43,
+          k,
+          3.3,
+          0.69,
+          '#112634',
+          '#ffffff',
+          -PI / 2,
+        )
+        box(ends[s], dark, x - 0.26, 2.5, k, 0.25, 5, 4.6)
+        for (let j = 0; j < 22; j++)
+          box(ends[s], steel, x - 0.41, 0.131 + j * 0.21, k, 0.15, 0.196, 4.21)
+      }
+    } else {
+      box(ends[s], white, x, 4, 0, 0.2, 8, 24)
+      for (let k = -11; k <= 11; k++) box(ends[s], steel, x - s * 0.13, 4, k, 0.1, 8, 0.035)
+      box(ends[s], ink, x - s * 0.15, 1, 0, 0.2, 2, 24)
+      for (let k = -1; k <= 1; k++) {
+        box(ends[s], dark, x - s * 0.32, 2.45, k * 7, 0.25, 4.9, 5.4)
+        for (let i = 0; i < 22; i++)
+          box(ends[s], steel, x - s * 0.48, 0.12 + i * 0.2, k * 7, 0.1, 0.187, 5)
+        sign(
+          ends[s],
+          'DOCK  0' + (k + 2),
+          x - s * 0.5,
+          5.51,
+          k * 7,
+          3.2,
+          0.74,
+          '#153544',
+          '#ffffff',
+          (-s * PI) / 2,
+        )
+      }
     }
+    box(sides[s], steel, 0, 8.32, z, 36, 0.55, 0.14)
     for (let z0 of [4.08, 6.4]) box(hall, yellow, 0, 0.005, s * z0, 32, 0.008, 0.08)
     for (let k = -7; k <= 7; k++) box(hall, white, k * 2, 0.005, s * 5.24, 0.81, 0.009, 0.05)
     for (let x0 of [-10.6, 10.6]) box(hall, yellow, x0, 0.006, s * 2.04, 0.08, 0.01, 4.1)
@@ -434,6 +460,34 @@ export function build(canvas) {
       ao(paint, x, z, 3.15, 4.14)
     }
   }
+  const components = {
+    scene,
+    box,
+    group,
+    mesh,
+    texture,
+    cyl,
+    beam,
+    sign,
+    ao,
+    batch,
+    solids,
+    light,
+    ink,
+    white,
+    dark,
+    steel,
+    yellow,
+    orange,
+    blue,
+    aqua,
+    spot,
+    ends,
+  }
+  const skyDome = atmosphere(scene),
+    yard = district(components),
+    packingHall = warehouse(components)
+  scene.add(sun.target)
   batch(paint)
   batch(rack)
   batch(buffer)
@@ -441,65 +495,8 @@ export function build(canvas) {
     batch(sides[s])
     batch(ends[s])
   }
-  // Distant skyline behind clerestory glazing. Hand-drawn procedural texture.
-  function outside(night) {
-    return texture(2048, 512, (c, w, h) => {
-      const bg = c.createLinearGradient(0, 0, 0, h)
-      bg.addColorStop(0, night ? '#071423' : '#84b8dd')
-      bg.addColorStop(0.72, night ? '#16578a' : '#fbffff')
-      bg.addColorStop(1, night ? '#b27245' : '#ffefd8')
-      c.fillStyle = bg
-      c.fillRect(0, 0, w, h)
-      for (let k = 0; k < 2; k++)
-        for (let j = 0; j < 34; j++) {
-          let x = j * 62,
-            y = 276 + k * 90 + Math.sin(j * 16 + k) * 77
-          c.fillStyle = night ? ['#223951', '#162639'][k] : ['#bed2dc', '#a7bbc5'][k]
-          c.fillRect(x, y, 70, h)
-          for (let a = 0; a < 6; a++)
-            for (let b = 0; b < 9; b++) {
-              c.fillStyle =
-                night && Math.sin(a + b * j) > 0.4 ? '#ffc278' : night ? '#102232' : '#adc2cf'
-              c.fillRect(x + a * 10 + 4, y + 8 + b * 14, 5, 8)
-            }
-        }
-    })
-  }
-  const daySky = outside(false),
-    nightSky = outside(true),
-    panorama = new T.MeshBasicMaterial({ map: daySky, side: T.DoubleSide, fog: false })
-  const skyline = group()
-  for (let s of [-1, 1]) skies[s] = mesh(skyline, new T.PlaneGeometry(46, 10), panorama, 0, 5.3, s * 14)
   const optics = reflectionPass(renderer, scene, ground)
-  const amberSky = texture(2048, 512, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h)
-    for (const [i, k] of ['#546588', '#ec9772', '#ffc479', '#fff7bb'].entries()) g.addColorStop(i / 3, k)
-    c.fillStyle = g
-    c.fillRect(0, 0, w, h)
-    const haze = c.createRadialGradient(714, 294, 5, 714, 294, 428)
-    haze.addColorStop(0, '#ffffdc')
-    haze.addColorStop(0.14, '#fff3bcdd')
-    haze.addColorStop(1, '#ffb77600')
-    c.fillStyle = haze
-    c.fillRect(0, 0, w, h)
-    for (let j = 0; j < 2; j++) {
-      c.beginPath()
-      c.moveTo(0, h)
-      for (let x = 0; x <= w; x += 6)
-        c.lineTo(
-          x,
-          303 +
-            84 * j +
-            40 * Math.cos(x * 0.008 + j) +
-            13 * Math.sin(x * 0.022) +
-            7 * Math.sin(x * 0.053) +
-            2 * Math.sin(x * 0.31),
-        )
-      c.lineTo(w, h)
-      c.fillStyle = j ? '#533e52' : '#945f5caa'
-      c.fill()
-    }
-  })
+  let lightVector
   const sunset = { value: 0 }
   const nightValue = { value: 0 }
   ground.material.onBeforeCompile = (shader) => {
@@ -552,17 +549,23 @@ export function build(canvas) {
     sceneLight.color.set(night ? 0x8eaaff : 0xe7f4ff)
     sceneLight.groundColor.set(night ? 0x253777 : 0x938278)
     sun.color.set(night ? 0x6ca6ff : golden ? 0xffaf58 : 0xffe5c0)
-    sun.position.set(-9, golden ? 10 : 16, golden ? -14 : -7)
-    sun.intensity = night ? 0.85 : golden ? 4.45 : 3.18
+
     fill.color.set(night ? 0x50afff : 0xb6dcff)
     fill.intensity = night ? 0.8 : golden ? 0.69 : 0.89
     rim.intensity = night ? 2.25 : golden ? 1.12 : 0.65
     rim.color.set(night ? 0x1fe5ff : golden ? 0xffb070 : 0x9beaff)
     scene.background.set(night ? 0x081734 : golden ? 0xf7ac72 : 0xc1e3f7)
-    scene.fog.color.set(night ? 0x102645 : golden ? 0xfcb682 : 0xcde5fa)
-    scene.fog.density = night ? 0.025 : golden ? 0.018 : 0.011
+
     scene.environmentIntensity = night ? 0.29 : golden ? 0.47 : 0.62
-    panorama.map = night ? nightSky : golden ? amberSky : daySky
+    lightVector = skyDome.light(night, golden)
+    yard.light(night, golden)
+    scene.fog.density = night ? 0.0078 : golden ? 0.0078 : 0.0053
+    scene.fog.color.set(night ? 0x203351 : golden ? 0xf3ac83 : 0xc8deec)
+    if (night) {
+      warm.intensity = 0.67
+      rim.intensity = 0.93
+    }
+    sun.intensity = night ? 0.64 : golden ? 3.1 : 3.74
   }
   lighting(false)
   const assemblies = focus.map((_, i) => {
@@ -891,7 +894,6 @@ export function build(canvas) {
     for (let s of [-1, 1]) {
       sides[s].visible = !orbit || s * eye.z < 9.3 || eye.y > 12
       ends[s].visible = !orbit || s * eye.x < 16 || eye.y > 12
-      skies[s].visible = s * eye.z < 12
     }
     rack.visible = !orbit || eye.z > -7.5 || eye.y > 11
     buffer.visible = !orbit || eye.z < 7.5 || eye.y > 8
@@ -902,8 +904,20 @@ export function build(canvas) {
       ring.position.set(x, 0.026, z)
       ring.scale.setScalar([2.8, 1.55, 2.32, 1.96, 2.8][selected])
     }
-    skyline.visible = camera.position.y < 8.4
-    roof.visible = eye.y < 5.42 && !section
+    roof.visible = (!orbit || eye.y < 5.42) && !section
+    yard.roofPlant.visible = !section && (!orbit || eye.y < 5.42)
+    skyDome.update(l.clock)
+    packingHall.update(l, section)
+    const center = orbit ? 0 : Math.round(eye.x * 2) / 2
+    const depth = orbit ? 0 : Math.round(eye.z * 2) / 2
+    const size = orbit ? 19 : eye.y > 10 ? 53 : 32
+    sun.target.position.set(center, 0, depth)
+    sun.position.copy(sun.target.position).addScaledVector(lightVector, 74)
+    const sc = sun.shadow.camera
+    if (sc.right !== size) {
+      Object.assign(sc, { left: -size, right: size, top: size, bottom: -size, near: 0.1, far: 169 })
+      sc.updateProjectionMatrix()
+    }
     covers.visible = !section
     zones.forEach((g, i) => (g.position.x = i - 6 + (l.zones[i] % 0.2)))
     let a = l.jobs.find((j) => j.stage === 2),
@@ -937,7 +951,7 @@ export function build(canvas) {
       lid.visible = j.stage > 2 || (j.stage === 2 && j.t > 0.5)
       status.color.set(j.pass === undefined ? 0x2999ff : j.pass ? teal : 0xff3020)
     })
-    optics.render(camera, reflect)
+    optics.render(camera, reflect && eye.x < 22 && Math.abs(eye.z) < 16)
     renderer.render(scene, camera)
   }
   return {

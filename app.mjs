@@ -1,3 +1,4 @@
+import { area, onFoot, stops, packing } from './site.mjs'
 import { shots, tourPose } from './tour.mjs'
 import { Session, cameras, presets, round, lineSummary } from './session.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -87,10 +88,11 @@ const session = new Session(line, performance.now(), document.hidden)
 const log = (type, data) => session.log(type, line, data)
 const display = () => ({
   view: cameras[mode],
+  area: mode === 1 || mode === 2 ? area(camera.position.x, camera.position.z) : 'assembly',
   quality: presets[quality],
   night: lightMode === 'night',
   lighting: lightMode,
-  reflections: quality === 2 && gloss,
+  reflections: quality === 2 && gloss && camera.position.x < 22 && Math.abs(camera.position.z) < 16,
   cutaway: section,
   fullscreen: !!document.fullscreenElement,
   width: canvas.width,
@@ -140,13 +142,16 @@ function downloadSession() {
 }
 function routeMap() {
   const path = session.route
-  const project = ([x, , z]) => [144 + x * 7, 94 + z * 7]
+  const project = ([x, , z]) => [79 + x * 2.1, 94 + z * 2.1]
   const features = [
     [-7.35, 1.35, 3.8, 4.4],
     [7.35, 1.35, 3.8, 4.4],
     [0, 0, 12, 1.4],
     [-1.35, 0, 2.2, 2.8],
     [2.25, 0, 1.5, 2.4],
+    [65, 0, 19, 3],
+    [65, 12, 21, 2],
+    [65, -5, 21, 2],
     ...[-12, -6, 0, 7, 13].map((x) => [x, -9, 5.5, 2.2]),
     ...[-13, -7, 0, 7, 13].map((x) => [x, 9.85, 4.1, 3.4]),
   ]
@@ -154,13 +159,13 @@ function routeMap() {
     .map(
       ([x, z, w, d], i) =>
         '<rect x="' +
-        (144 + (x - w / 2) * 7) +
+        (79 + (x - w / 2) * 2.1) +
         '" y="' +
-        (94 + (z - d / 2) * 7) +
+        (94 + (z - d / 2) * 2.1) +
         '" width="' +
-        w * 7 +
+        w * 2.1 +
         '" height="' +
-        d * 7 +
+        d * 2.1 +
         '" rx="1.8" fill="' +
         (i < 5 ? '#587e93' : '#284355') +
         '"/>',
@@ -200,7 +205,7 @@ function routeMap() {
     })
     .join('')
   return (
-    '<details id="route"><summary>خريطة مساري داخل المصنع</summary><svg viewBox="0 0 288 188" role="img" aria-label="مسار التجول والتحليق من الأعلى"><rect x="18" y="10" width="252" height="168" rx="4" stroke="#496572" fill="#0b1824"/>' +
+    '<details id="route"><summary>خريطة مساري داخل المصنع والساحة</summary><svg viewBox="0 0 288 188" role="img" aria-label="مسار التجول والتحليق من الأعلى"><rect x="116" y="47" width="69" height="99" fill="#18302d"/><rect x="41.2" y="68.8" width="75.6" height="50.4" stroke="#56879b" fill="#0b1824"/><rect x="184" y="73" width="63" height="54.6" stroke="#de9853" fill="#0b1824"/><path d="M116 106.6H184" stroke="#a1babd" stroke-width="6"/><g font-size="10" fill="white" text-anchor="middle"><text x="79" y="62">01</text><text x="215" y="65">02</text></g>' +
     machines +
     curves +
     dots +
@@ -295,6 +300,7 @@ function closePanel() {
   selected = null
   panel = ''
   $('panel').replaceChildren()
+  $('campus').classList.remove('active')
   document.querySelectorAll('#tools button').forEach((b) => b.classList.remove('active'))
 }
 function setFov(angle) {
@@ -324,7 +330,48 @@ $('holdShot').onclick = () => {
 }
 $('nextShot').onclick = () => selectShot(shot + 1)
 $('prevShot').onclick = () => selectShot(shot - 1)
+function jump(n) {
+  const spot = stops.find((p) => p.id === n)
+  view(spot.flight ? 2 : 1)
+  if (spot.flight) setFov(74)
+  camera.position.set(...spot.pos)
+  yaw = spot.yaw
+  pitch = spot.pitch
+  clearTimeout(notice)
+  write('message', '')
+  log('site-stop', { id: n })
+  session.travel(0, camera.position, performance.now())
+}
+let motionTime = performance.now()
+const motionKeys = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyE',
+  'KeyQ',
+  'ShiftLeft',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+])
+// Consume a held interval before changing its keys. Substeps keep collision
+// checks within 0.48 m even when a press fits between two slow frames.
+function integrateMotion(now) {
+  if (mode !== 1 && mode !== 2) return
+  let seconds = Math.min(1, Math.max(0, (now - motionTime) / 1000))
+  motionTime = Math.max(motionTime, now)
+  const steps = Math.max(1, Math.ceil(seconds / 0.08))
+  for (let k = 0; k < steps; k++) move(seconds / steps)
+}
 function view(i) {
+  motionTime = performance.now()
+  const keepPosition =
+    (mode === 1 && i === 2) ||
+    (mode === 2 && i === 1 && onFoot(camera.position.x, camera.position.z, solids))
+  const previousYaw = yaw,
+    previousPitch = pitch
   clearTimeout(notice)
   write('message', '')
   session.changeView(cameras[i], line)
@@ -342,9 +389,11 @@ function view(i) {
   pitch = 0.268
   radius = 15 * Math.max(1, 1.64 / camera.aspect)
   if (i === 1 || i === 2) {
-    camera.position.set(-2, i === 1 ? 1.68 : 4, 5.7)
-    yaw = -0.3
-    pitch = i === 1 ? 0.06 : 0.4
+    if (!keepPosition) camera.position.set(-2, i === 1 ? 1.68 : 4, 5.7)
+    else if (i === 1) camera.position.y = 1.68
+    setFov(65)
+    yaw = keepPosition ? previousYaw : -0.3
+    pitch = keepPosition ? previousPitch : i === 1 ? 0.06 : 0.4
     notify(
       i === 1
         ? 'تحرّك بمفاتيح WASD واسحب لتغيير اتجاه النظر'
@@ -582,6 +631,28 @@ function open(name) {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000)
     }
   }
+  if (name === 'campus') {
+    openPanel(
+      name,
+      'وحدات المصنع',
+      '<p>اختر نقطة انطلاق أو اعبر الممر المخطّط سيرًا بين البوابتين.</p><div class="siteDiagram" dir="ltr"><b>01</b><i></i><b>02</b></div>' +
+        stops
+          .map(
+            (t) =>
+              '<button class="way" data-stop="' +
+              t.id +
+              '">' +
+              t.title +
+              '<kbd>' +
+              t.id +
+              '</kbd></button>',
+          )
+          .join('') +
+        '<p>من البوابة اضغط W للسير إلى الوحدة المقابلة. اسحب لتوجيه النظر أو استعمل الأسهم. اضغط Shift لتسريع المشي.</p><div id="packStats"></div><small>تُجمع كل أربع قطع مقبولة في طرد واحد. تعرض الرفوف أول 32 طردًا، ويستمر العدّ بعد ذلك.</small>',
+    )
+    $('campus').classList.add('active')
+    document.querySelectorAll('.way').forEach((el) => (el.onclick = () => jump(+el.dataset.stop)))
+  }
   if (name === 'stats') openPanel(name, 'الأداء والتدفق', '<div id="stats"></div>')
   if (name === 'settings') {
     openPanel(
@@ -597,7 +668,7 @@ function open(name) {
             options(['نهار', 'غروب', 'ليل'], ['day', 'sunset', 'night'].indexOf(lightMode)) +
             '</select>',
         ) +
-        '<label class="row">انعكاسات الأرضية بالدقة العالية<input type="checkbox" id="gloss" ' +
+        '<label class="row">انعكاس أرضية الوحدة 01 بالدقّة العالية<input type="checkbox" id="gloss" ' +
         (gloss ? 'checked' : '') +
         '></label>' +
         row(
@@ -651,6 +722,9 @@ function open(name) {
           ['تجربتي وتصدير JSON', 'J'],
           ['تسجيل علامة', 'M'],
           ['الكاميرات', '1 – 5'],
+          ['خريطة الوحدات', 'G'],
+          ['البوابة والساحة والتعبئة والعودة', '6 – 9'],
+          ['تحليق فوق الوحدتين', '0'],
           ['تثبيت الكاميرا السينمائية', 'P'],
           ['تغيير اللقطة السينمائية', '[  ]'],
           ['الحركة', 'W A S D'],
@@ -767,6 +841,23 @@ $('statusNote').onclick = () => {
   else open('machines')
 }
 function refresh() {
+  const here = area(camera.position.x, camera.position.z)
+  write(
+    'campusTitle',
+    mode !== 1 && mode !== 2
+      ? 'وحدات المصنع'
+      : { assembly: '01 · التجميع', yard: 'ساحة المصنع', packing: '02 · التعبئة' }[here],
+  )
+  if (panel === 'campus') {
+    const b = packing(line)
+    html(
+      'packStats',
+      row('طرود مخزّنة', num(b.stored)) +
+        row('طرود على الخط', num(+b.moving)) +
+        row('قطع بانتظار التعبئة', num(b.loose + ' / 4')),
+    )
+  }
+
   const l = line,
     problem = l.m.find((u) => u.fault || u.off)
   write('clock', stamp(l.clock))
@@ -922,6 +1013,7 @@ refresh()
 window.onkeydown = (e) => {
   if (e.altKey || e.metaKey || e.ctrlKey) return
   if (e.target.matches?.('input,select,textarea') && e.code !== 'Escape') return
+  if (!e.repeat && motionKeys.has(e.code)) integrateMotion(performance.now())
   keys[e.code] = 1
   if (e.code === 'Space') e.preventDefault()
   if (e.repeat) return
@@ -942,9 +1034,14 @@ window.onkeydown = (e) => {
   if (e.code === 'Space') $('pause').click()
   if (e.code === 'KeyX') $('cut').click()
   if (e.code === 'KeyH') log('hide-ui', { enabled: document.body.classList.toggle('clean') })
+  if (/^Digit[06-9]$/.test(e.code)) jump(+e.code.slice(-1))
+  if (e.code === 'KeyG') $('campus').click()
   if (/^Digit[1-5]$/.test(e.code)) view(+e.code.slice(-1) - 1)
 }
-window.onkeyup = (e) => (keys[e.code] = 0)
+window.onkeyup = (e) => {
+  if (keys[e.code] && motionKeys.has(e.code)) integrateMotion(performance.now())
+  keys[e.code] = 0
+}
 window.onblur = () => {
   keys = {}
   drag = null
@@ -965,7 +1062,11 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
   if (drag && drag[2] >= 5)
     log('camera-adjust', { view: cameras[mode], yaw: round(yaw, 3), pitch: round(pitch, 3) })
-  if (drag && drag[2] < 5) {
+  if (
+    drag &&
+    drag[2] < 5 &&
+    ((mode !== 1 && mode !== 2) || area(camera.position.x, camera.position.z) === 'assembly')
+  ) {
     const ray = new T.Raycaster()
     ray.setFromCamera(
       { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 },
@@ -1044,16 +1145,13 @@ function move(dt) {
     const p = camera.position
     const { x: oldX, y: oldY, z: oldZ } = p
     for (let axis of ['x', 'z']) {
-      let last = p[axis],
-        max = axis === 'x' ? 16.7 : 10.65
-      p[axis] = clamp(last + v[axis], -max, max)
-      if (
-        walk &&
-        solids.some(([x, z, a, b]) => Math.abs(x - p.x) < a + 0.32 && Math.abs(z - p.z) < b + 0.32)
-      )
-        p[axis] = last
+      const last = p[axis]
+      p[axis] = clamp(last + v[axis], axis === 'x' ? -30 : -37, axis === 'x' ? 92 : 40)
+      if (walk && !onFoot(p.x, p.z, solids)) p[axis] = last
     }
-    if (!walk) p.y = clamp(p.y + (key('KeyE') - key('KeyQ')) * speed, 0.35, 24)
+    if (!walk) p.y = clamp(p.y + (key('KeyE') - key('KeyQ')) * speed, 0.35, 36)
+    if (area(oldX, oldZ) !== area(p.x, p.z))
+      log('site-crossing', { from: area(oldX, oldZ), to: area(p.x, p.z) })
     session.travel(Math.hypot(p.x - oldX, p.y - oldY, p.z - oldZ), p, performance.now())
     camera.rotation.set(-pitch, yaw, 0, 'YXZ')
   } else {
@@ -1069,7 +1167,8 @@ function frame(now) {
   let dt = clamp((now - last) / 1000, 0, 1)
   last = now
   tick.advance(dt * scale, () => line.step())
-  move(mode === 4 ? dt : Math.min(dt, 0.08))
+  if (mode === 1 || mode === 2) integrateMotion(performance.now())
+  else move(mode === 4 ? dt : Math.min(dt, 0.08))
   draw(line, selected, section, mode !== 1 && mode !== 2, quality === 2 && gloss)
   session.frame(now, JSON.stringify(display()), pose)
   updatePins()
@@ -1127,7 +1226,8 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 document.addEventListener('visibilitychange', () => {
-  last = performance.now()
+  last = motionTime = performance.now()
+  if (document.hidden) keys = {}
   session.visibility(!document.hidden, line)
   if (document.hidden && benchmark) {
     log('benchmark-cancel')

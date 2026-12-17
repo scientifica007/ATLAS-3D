@@ -1,0 +1,36 @@
+✔ visible wall time independent of simulated shifts and hidden tab (62.387737ms)
+✔ performance excludes hidden time and configuration boundaries (0.770194ms)
+✔ replay precise ticks, lab baseline, shift reset, emergency and snapshots (329.581538ms)
+✔ route decimation and segment boundaries avoid teleportation (40.289647ms)
+✔ export is non-destructive and user feedback is isolated (62.024823ms)
+✔ bounded retention reports truncated histories and declines incomplete replay (12.21076ms)
+✔ a truncated shift archive is not treated as verifiable (0.925679ms)
+✔ earlier companion export verified against its exact tick, including prior version (75.47312ms)
+✔ lighting and reflection performance are measured separately (8.867278ms)
+✔ mapped route joins both halls with solid walls around the portals (6.383405ms)
+✔ only accepted output forms packs and the 12 second transfer freezes on trip (49.849221ms)
+✔ packing conservation through one hour, archive eviction and threshold changes (652.993832ms)
+✔ current reports validate packing, legacy C03 reports remain readable (79.29911ms)
+✔ cold start / end of belt / accounting (73.565424ms)
+✔ no spontaneous restart after emergency (33.672578ms)
+✔ fault 0 blocks production and recovers (39.201473ms)
+✔ fault 1 blocks production and recovers (22.918841ms)
+✔ fault 2 blocks production and recovers (11.510071ms)
+✔ fault 3 blocks production and recovers (15.560201ms)
+✔ fault 4 blocks production and recovers (35.975268ms)
+✔ strict and loose optical threshold (64.486298ms)
+✔ time accumulator / frame partitions (68.783189ms)
+✔ sampled wrist reach and base clearance (1.161334ms)
+✔ two virtual hours with deterministic disturbances (172.091477ms)
+✔ counterfactual branches reproduce the live future without mutation (97.700324ms)
+✔ measured deviations and disposition remain attached to the same ID (5.879073ms)
+✔ an isolated and failed station requires both actions to recover (25.867807ms)
+✔ each tour path stays finite above floor and outside its focus point (32.583988ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 945.093901

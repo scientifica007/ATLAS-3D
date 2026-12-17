@@ -1,7 +1,7 @@
 import { packing } from './site.mjs'
 // One in-memory session per page. Timestamps are relative to page use, not calendar time.
 import { DT } from './line.mjs'
-export const VERSION = '0.6.0'
+export const VERSION = '0.6.1'
 export const SCHEMA = 'atlas3d.experience/1'
 export const cameras = ['orbit', 'walk', 'flight', 'track', 'cinematic']
 export const presets = ['economy', 'balanced', 'high']
@@ -44,6 +44,7 @@ export class Session {
     this.shift = 1
     this.seq = 0
     this.markId = 0
+    this.removedMarks = []
     this.segment = 0
     this.nextPoint = 0
     this.view = 'orbit'
@@ -191,9 +192,30 @@ export class Session {
       recent,
       note: '',
     }
+    // Share the bounded marker budget. Release old undo entries before live markers.
+    if (this.marks.length + this.removedMarks.length >= caps.marks) this.removedMarks.shift()
     this.add('marks', entry)
     this.log('marker', line, { id }, now)
     return entry
+  }
+  removeMark(id) {
+    const i = this.marks.findIndex((m) => m.id === id)
+    if (i < 0) return false
+    this.removedMarks.push(this.marks.splice(i, 1)[0])
+    return true
+  }
+  restoreMark() {
+    const mark = this.removedMarks.pop()
+    if (!mark) return null
+    this.marks.push(mark)
+    this.marks.sort((a, b) => a.id - b.id)
+    return mark
+  }
+  // Keep original timestamps and relative ordering for undo. Only the public
+  // projection is renumbered. A truncated history stays explicitly truncated.
+  visibleEvents() {
+    const active = new Set(this.marks.map((mark) => mark.id))
+    return this.events.filter((e) => e.type !== 'marker' || active.has(e.id))
   }
   summary(now = performance.now()) {
     const t = { ...this.timeByView }
@@ -204,8 +226,8 @@ export class Session {
       viewMs: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)])),
       distanceM: { walk: round(this.distanceM.walk), flight: round(this.distanceM.flight) },
       shiftCount: this.shift,
-      actions: this.seq,
-      markerCount: this.markId,
+      actions: this.dropped.events + this.visibleEvents().length,
+      markerCount: this.marks.length,
     }
   }
   report(line, browser, display, pose, now = performance.now()) {
@@ -220,7 +242,7 @@ export class Session {
       schema: SCHEMA,
       app: 'ATLAS-3D',
       version: VERSION,
-      cycle: 'AWE-001-C04',
+      cycle: 'AWE-001-C05',
       browser,
       timebase: {
         ticksPerSimulatedSecond: 60,
@@ -241,7 +263,7 @@ export class Session {
         recentProductionEvents: line.log.slice(0, 30),
       },
       marks: this.marks,
-      events: this.events,
+      events: this.visibleEvents().map((e, i) => ({ ...e, sequence: this.dropped.events + i + 1 })),
       route: this.route,
       performance: { groups: performanceGroups, samples: this.samples, benchmarks: this.benchmarks },
       retention: { caps, dropped: this.dropped, completeEventHistory: this.dropped.events === 0 },

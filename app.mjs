@@ -110,8 +110,8 @@ const pose = () => ({
 })
 function markHere() {
   const entry = session.mark(line, display(), pose())
-  notify('حُفظت العلامة ' + entry.id + ' • يمكنك التعليق عليها في «تجربتي»')
-  if (panel === 'experience') showExperience()
+  notify('حُفظت العلامة ' + entry.id + ' • للتعليق أو الحذف افتح «تجربتي» (J)')
+  if (panel === 'experience') renderMarks()
 }
 function downloadSession() {
   const browser = navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/(\d+)/)
@@ -232,8 +232,8 @@ function showExperience() {
       options(['دون تقييم', '1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'], session.rating ?? 0) +
       '</select></label>' +
       '<textarea id="notes" maxlength="1500" aria-label="ملاحظات التجربة" placeholder="ما الذي أعجبك؟ وما الذي يحتاج إلى تحسين؟"></textarea>' +
-      '<div class="sessionLabel"><strong>علامات التجربة</strong><button id="markNow">إضافة علامة <kbd>M</kbd></button></div>' +
-      '<div id="markList"></div>' +
+      '<div class="sessionLabel"><strong>علامات التجربة <bdi id="markCount"></bdi></strong><button id="markNow">إضافة علامة <kbd>M</kbd></button></div>' +
+      '<div id="undoRow" hidden><span id="undoText" role="status"></span><button id="undoMark">تراجع عن الحذف</button></div><div id="markList"></div>' +
       '<p class="privacy">يحفظ الملف محليًا مسارك وتفاعلاتك داخل المصنع، ونتائج المختبر، والأداء، واسم المتصفح وإصداره الرئيسي، وما تكتبه هنا. تجنّب المعلومات الشخصية. صدّر قبل تحديث الصفحة أو إغلاقها.</p><small id="limited"></small>',
   )
   if (prior !== null) {
@@ -252,29 +252,77 @@ function showExperience() {
   $('rating').onchange = (e) => (session.rating = e.target.selectedIndex || null)
   $('markNow').onclick = markHere
   $('saveSession').onclick = downloadSession
+  $('undoMark').onclick = () => {
+    const mark = session.restoreMark()
+    if (!mark) return
+    renderMarks()
+    $('markNote' + mark.id).focus()
+    notify('استُعيدت العلامة ' + mark.id)
+  }
+  renderMarks(false)
+}
+
+function renderMarks(updateMap = true) {
+  // Updating just the list keeps the rating, general note and map state intact.
+  if (updateMap) {
+    const route = $('route'),
+      expanded = route.open
+    route.outerHTML = routeMap()
+    $('route').open = expanded
+  }
   const list = $('markList')
+  list.replaceChildren()
+  write('markCount', '(' + session.marks.length + ')')
+  const last = session.removedMarks.at(-1)
+  $('undoRow').hidden = !last
+  write('undoText', last ? 'حُذفت العلامة ' + last.id : '')
   if (!session.marks.length)
-    list.innerHTML =
-      '<p>اضغط <kbd>M</kbd> أثناء التجربة لحفظ موضع الكاميرا وحالة الخط، ثم أضف ملاحظتك هنا.</p>'
+    list.innerHTML = '<p>لا توجد علامات. اضغط <kbd>M</kbd> لحفظ لحظة من تجربتك.</p>'
   for (const mark of session.marks.slice().reverse()) {
-    const label = document.createElement('label')
-    label.className = 'markerNote'
-    label.textContent =
+    const block = document.createElement('div')
+    block.className = 'markerNote'
+    const header = document.createElement('div')
+    header.className = 'markHeader'
+    const title = document.createElement('label')
+    const time = document.createElement('bdi')
+    time.dir = 'ltr'
+    time.textContent =
       '#' +
       mark.id +
-      '  ·  ' +
+      ' · ' +
       stamp(mark.elapsedMs / 1000) +
-      '  ·  ' +
-      modes[cameras.indexOf(mark.display.view)] +
-      (mark.display.station ? '  ·  ' + mark.display.station : '')
+      '.' +
+      String(mark.elapsedMs % 1000).padStart(3, '0')
+    title.append(
+      time,
+      ' · ' +
+        modes[cameras.indexOf(mark.display.view)] +
+        (mark.display.station ? ' · ' + mark.display.station : ''),
+    )
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'deleteMark'
+    remove.dataset.id = mark.id
+    remove.setAttribute('aria-label', 'حذف العلامة ' + mark.id)
+    remove.innerHTML = icon('trash', 15) + ' حذف'
+    remove.onclick = () => {
+      if (!session.removeMark(mark.id)) return
+      clearTimeout(notice)
+      write('message', '')
+      renderMarks()
+      $('undoMark').focus()
+    }
     const input = document.createElement('textarea')
+    input.id = 'markNote' + mark.id
+    title.htmlFor = input.id
     input.rows = 2
     input.maxLength = 500
     input.placeholder = 'ملاحظة حول هذه اللحظة…'
     input.value = mark.note
     input.oninput = () => (mark.note = input.value)
-    label.append(input)
-    list.append(label)
+    header.append(title, remove)
+    block.append(header, input)
+    list.append(block)
   }
   refresh()
 }

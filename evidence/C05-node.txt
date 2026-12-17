@@ -1,0 +1,39 @@
+✔ visible wall time independent of simulated shifts and hidden tab (38.763933ms)
+✔ performance excludes hidden time and configuration boundaries (1.059731ms)
+✔ replay precise ticks, lab baseline, shift reset, emergency and snapshots (361.68141ms)
+✔ route decimation and segment boundaries avoid teleportation (10.296268ms)
+✔ export is non-destructive and user feedback is isolated (32.724156ms)
+✔ bounded retention reports truncated histories and declines incomplete replay (29.130156ms)
+✔ a truncated shift archive is not treated as verifiable (1.190048ms)
+✔ earlier companion export verified against its exact tick, including prior version (62.601432ms)
+✔ lighting and reflection performance are measured separately (7.562046ms)
+✔ two unwanted markers disappear from every export without changing other content (56.712724ms)
+✔ marker identity and timeline survive deletes, new marks, shifts and undo (30.645916ms)
+✔ bounded undo never replaces an active marker and evicted markers do not leak into JSON (14.959164ms)
+✔ mapped route joins both halls with solid walls around the portals (6.051454ms)
+✔ only accepted output forms packs and the 12 second transfer freezes on trip (27.662468ms)
+✔ packing conservation through one hour, archive eviction and threshold changes (652.650117ms)
+✔ current reports validate packing, legacy C03 reports remain readable (59.342427ms)
+✔ cold start / end of belt / accounting (42.920634ms)
+✔ no spontaneous restart after emergency (39.445183ms)
+✔ fault 0 blocks production and recovers (27.854858ms)
+✔ fault 1 blocks production and recovers (29.503851ms)
+✔ fault 2 blocks production and recovers (18.919477ms)
+✔ fault 3 blocks production and recovers (18.539523ms)
+✔ fault 4 blocks production and recovers (33.318405ms)
+✔ strict and loose optical threshold (52.169258ms)
+✔ time accumulator / frame partitions (107.087921ms)
+✔ sampled wrist reach and base clearance (1.094714ms)
+✔ two virtual hours with deterministic disturbances (211.528651ms)
+✔ counterfactual branches reproduce the live future without mutation (188.195581ms)
+✔ measured deviations and disposition remain attached to the same ID (12.710166ms)
+✔ an isolated and failed station requires both actions to recover (62.182007ms)
+✔ each tour path stays finite above floor and outside its focus point (12.801412ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1073.646719

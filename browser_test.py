@@ -218,17 +218,56 @@ with sync_playwright() as pw:
     snap("route")
     check(page.locator("#route svg polyline").count() >= 2, "map segments")
 
+    click("#markNow")
+    page.fill("#markNote2", "نص مؤقت للحذف")
+    check(page.locator(".markerNote").count() == 2, "two markers")
+    click(".deleteMark[data-id='1']")
+    check(
+        page.locator("#route[open] svg circle[r='4']").count() == 0
+        and text("#markCount") == "(1)",
+        "remove marker from open map",
+    )
+    click(".deleteMark[data-id='2']")
+    check(
+        text("#markCount") == "(0)" and page.locator("#undoMark").is_visible(),
+        "delete both",
+    )
+    snap("removed")
+    click("#close")
+    click("#experience")
+    click("#undoMark")
+    check(page.input_value("#markNote2") == "نص مؤقت للحذف", "undo after reopening")
+    click("#undoMark")
+    check(
+        page.input_value("#markNote1") == "الحركة في الممر"
+        and page.locator("#route svg circle[r='4']").count() == 1,
+        "restore annotation and map",
+    )
+    click(".deleteMark[data-id='2']")
+    check(
+        page.input_value("#notes").endswith(" mJ 2 ")
+        and page.locator("#rating").evaluate("e=>e.selectedIndex") == 4,
+        "feedback survives marker edits",
+    )
+    snap("undo")
+
     def save():
         with page.expect_download() as d:
             click("#saveSession")
         check(
-            d.value.suggested_filename.startswith("ATLAS-Experience-v0.6.0-"),
+            d.value.suggested_filename.startswith("ATLAS-Experience-v0.6.1-"),
             "filename",
         )
         d.value.save_as(where / "session.json")
         return json.loads((where / "session.json").read_text())
 
     session = save()
+    check(
+        session["summary"]["markerCount"] == 1
+        and [e["id"] for e in session["events"] if e["type"] == "marker"] == [1]
+        and "نص مؤقت للحذف" not in json.dumps(session, ensure_ascii=False),
+        "deleted marker omitted from JSON",
+    )
     check(
         [e["id"] for e in session["events"] if e["type"] == "site-stop"]
         == [7, 8, 9, 0, 6],

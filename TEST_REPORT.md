@@ -81,3 +81,10 @@ Run `node --test test.mjs *.test.mjs` for all non-browser checks. Use the origin
 - No native GPU, target Ubuntu hardware, Edge, complete collision audit or photometric calibration was available. The two test browsers use software rendering and shared CPU time. Frame-rate observations in these logs should not be used to predict the owner's performance.
 - Firefox 153 on an authenticated virtual display passed [55 browser assertions](evidence/C04-firefox.txt) after the motion fix.
 - Chromium 138 with SwiftShader passed [55 browser assertions](evidence/C04-chromium.txt) after the motion fix, including measured walking and flight and matching JSON downloads. The second downloads also replayed against the shift files in both browsers.
+
+# AWE-001-C05 · v0.6.1 · 2026-12-17
+
+- [31 automated tests](evidence/C05-node.txt) cover repeated export after deletion, undo with original notes and timing, marker identity across shifts, changed report detection and bounded retention. The line, packing, tour and movement model tests remain in place.
+- [Firefox 153](evidence/C05-firefox.txt) passed 62 assertions. An initial map assertion also counted route endpoints. The corrected check targets the white marker symbols independently and verifies removal and restoration. A separate virtual display launch was retried on another authenticated display.
+- The browser suite creates a second annotation, removes both markers, closes and reopens the panel, restores both, deletes one and verifies that the exported file excludes its text and event. The paired operational report still matches. No personal sessions are included.
+- [Chromium 138](evidence/C05-chromium.txt) passed 62 assertions. After a preview revealed that the save message could outlive a deletion, the notification was cleared on removal. Firefox ran the suite again and [Chromium](evidence/C05-toast.txt) verified immediate double deletion, undo, zero-marker export and replay.

@@ -22,7 +22,7 @@ export function verify(report, companion) {
   let match = null
   if (companion !== undefined) equal(companion.version, 1)
   equal(report.schema, SCHEMA)
-  ok(['0.4.0', '0.5.0', VERSION].includes(report.version), 'Unsupported session version')
+  ok(['0.4.0', '0.5.0', '0.6.0', VERSION].includes(report.version), 'Unsupported session version')
   ok(report.retention.completeEventHistory, 'Older actions missing. Partial session only.')
   ok(!report.retention.dropped.shifts, 'Earlier shift summaries missing. Partial session only.')
   let line = new Line(),
@@ -108,7 +108,14 @@ export function verify(report, companion) {
   equal(shift, report.summary.shiftCount)
   advance(report.final.production.tick)
   equal(lineSummary(line), report.final.production)
-  if (report.version === VERSION) equal(packing(line), report.final.packing)
+  if (['0.6.0', VERSION].includes(report.version)) equal(packing(line), report.final.packing)
+  if (report.version === VERSION) {
+    equal(report.summary.markerCount, report.marks.length)
+    const ids = report.marks.map((m) => m.id)
+    equal(new Set(ids).size, ids.length)
+    const context = ({ id, shift, tick, elapsedMs }) => ({ id, shift, tick, elapsedMs })
+    equal(report.events.filter((e) => e.type === 'marker').map(context), report.marks.map(context))
+  }
   if (companion) ok(match, 'No matching operational snapshot at a shift-export event')
   return {
     ...(match ? { matchedExport: match } : {}),

@@ -831,3 +831,50 @@ textarea:focus {
     display: none;
   }
 }
+.markHeader,
+#undoRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.markHeader bdi {
+  font: 12px monospace;
+}
+.markHeader label {
+  margin: 0;
+}
+.deleteMark,
+#undoMark {
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 5px 9px;
+}
+button.deleteMark {
+  background: #ff6a6510;
+  color: #ffaaa4;
+  border: 1px solid #ff8b8440;
+  gap: 4px;
+}
+button.deleteMark:hover {
+  background: #ff6a6526;
+  color: #ffe5e0;
+}
+#undoRow {
+  background: #56eed510;
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#undoMark {
+  color: #76f8e1;
+  background: #11433f;
+}
+#undoMark:hover {
+  background: #205d55;
+}
+#undoMark:focus-visible,
+.deleteMark:focus-visible {
+  outline: 2px solid var(--cyan);
+}

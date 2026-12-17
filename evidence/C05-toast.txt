@@ -1,0 +1,8 @@
+{
+  status: 'PASS',
+  actions: 4,
+  shifts: 1,
+  labTrials: 0,
+  simulatedTicks: 101
+}
+PASS / Chromium: immediate removal clears toast, both markers deleted, undo and empty export

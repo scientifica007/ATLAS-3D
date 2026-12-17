@@ -1,0 +1,75 @@
+Browser: firefox
+153.0
+boot PASS
+five campus stops PASS
+packing counts PASS
+fullscreen supported True
+sunset PASS
+mutually exclusive lighting PASS
+cutaway PASS
+measured متوسط آخر اختبار8.8 FPSزمن الإطار عند المئين 95168.7 msأبعاد الرسم1120 × 680تُضمَّن النتيجة في ملف تصدير الدورية.
+pause PASS
+emergency PASS
+latched PASS
+station fault PASS
+lab PASS
+threshold ceiling PASS
+repair PASS
+isolation PASS
+canvas pick PASS
+high reflections and lighting PASS
+reflections disabled PASS
+speed PASS
+tracking PASS
+hold shot PASS
+previous wraps PASS
+next wraps PASS
+all nine shots PASS
+return to manual camera PASS
+reset PASS
+space PASS
+benchmark export PASS
+export & conservation PASS
+journal via events PASS
+notes ignore hotkeys PASS
+note retention PASS
+map segments PASS
+two markers PASS
+remove marker from open map PASS
+delete both PASS
+undo after reopening PASS
+restore annotation and map PASS
+feedback survives marker edits PASS
+filename PASS
+deleted marker omitted from JSON PASS
+campus stop trace PASS
+warehouse reset PASS
+fast travel excluded from walking distance PASS
+schema PASS
+emergency timeline PASS
+feedback & marker PASS
+camera distances PASS
+route coordinates PASS
+fullscreen changes PASS
+view durations PASS
+previous shift PASS
+metrics PASS
+alternative speed & forecast PASS
+high quality PASS
+controls PASS
+metadata minimization PASS
+{
+  matchedExport: { shift: 2, tick: 0 },
+  status: 'PASS',
+  actions: 101,
+  shifts: 2,
+  labTrials: 3,
+  simulatedTicks: 2898
+}
+replay & matched earlier shift export PASS
+new controls in session PASS
+filename PASS
+repeat export PASS
+local-only PASS
+[]
+browser errors PASS

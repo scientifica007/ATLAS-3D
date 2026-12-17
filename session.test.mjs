@@ -154,3 +154,85 @@ test('lighting and reflection performance are measured separately', () => {
   }
   assert.equal(s.report(line, null, display, pose(), time).performance.groups.length, 3)
 })
+
+test('two unwanted markers disappear from every export without changing other content', () => {
+  const l = new Line(),
+    s = new Session(l, 0)
+  s.rating = 3
+  s.note = 'retain feedback'
+  const a = s.mark(l, display, pose(), 100)
+  a.note = 'private first note'
+  simulate(l, 130)
+  const b = s.mark(l, display, pose(), 2334)
+  b.note = 'private second note'
+  const first = s.report(l, null, display, pose(), 3000)
+  assert.ok(s.removeMark(a.id))
+  assert.equal(s.removeMark(a.id), false)
+  const partial = s.report(l, null, display, pose(), 3100)
+  assert.deepEqual(partial.marks, [b])
+  assert.equal(verify(partial).status, 'PASS')
+  assert.ok(s.removeMark(b.id))
+  for (const t of [3200, 3300]) {
+    const report = s.report(l, null, display, pose(), t)
+    assert.equal(report.summary.markerCount, 0)
+    assert.deepEqual(report.marks, [])
+    assert.equal(
+      report.events.some((e) => e.type === 'marker'),
+      false,
+    )
+    assert.equal(JSON.stringify(report).includes('private'), false)
+    assert.equal(report.summary.actions, report.events.length)
+    assert.deepEqual(report.feedback, first.feedback)
+    assert.deepEqual(report.final, first.final)
+    assert.equal(verify(report).status, 'PASS')
+  }
+  assert.equal(first.marks.length, 2)
+  assert.equal(s.restoreMark().id, b.id)
+  assert.equal(s.restoreMark().id, a.id)
+  assert.equal(s.restoreMark(), null)
+  const restored = s.report(l, null, display, pose(), 3400)
+  assert.deepEqual(restored.marks, first.marks)
+  assert.equal(verify(restored).status, 'PASS')
+})
+test('marker identity and timeline survive deletes, new marks, shifts and undo', () => {
+  const l = new Line(),
+    s = new Session(l, 0)
+  s.mark(l, display, pose(), 1)
+  s.mark(l, display, pose(), 2)
+  s.removeMark(1)
+  const next = new Line(false)
+  s.reset(l, next, 3)
+  assert.equal(s.mark(next, display, pose(), 4).id, 3)
+  s.restoreMark()
+  const r = s.report(next, null, display, pose(), 5)
+  assert.deepEqual(
+    r.marks.map((m) => [m.id, m.shift]),
+    [
+      [1, 1],
+      [2, 1],
+      [3, 2],
+    ],
+  )
+  assert.equal(verify(r).status, 'PASS')
+  r.summary.markerCount--
+  assert.throws(() => verify(r))
+  r.summary.markerCount++
+  r.marks.pop()
+  r.summary.markerCount--
+  assert.throws(() => verify(r))
+})
+test('bounded undo never replaces an active marker and evicted markers do not leak into JSON', () => {
+  const l = new Line(),
+    s = new Session(l, 0)
+  for (let i = 1; i <= 100; i++) s.mark(l, display, pose(), i)
+  s.removeMark(75)
+  s.mark(l, display, pose(), 101)
+  assert.equal(s.restoreMark(), null)
+  assert.equal(s.marks[0].id, 1)
+  s.mark(l, display, pose(), 102)
+  const r = s.report(l, null, display, pose(), 103)
+  assert.equal(r.retention.dropped.marks, 1)
+  assert.equal(r.summary.markerCount, 100)
+  assert.equal(r.events.filter((e) => e.type === 'marker').length, 100)
+  assert.equal(verify(r).status, 'PASS')
+})
